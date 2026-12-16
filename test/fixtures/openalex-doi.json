@@ -1,0 +1,70 @@
+{
+ "provenance": {
+  "url": "https://api.openalex.org/works/https://doi.org/10.48550/arXiv.1706.03762",
+  "fetchedAt": "2026-12-17"
+ },
+ "work": {
+  "id": "https://openalex.org/W2626778328",
+  "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+  "title": "Attention Is All You Need",
+  "display_name": "Attention Is All You Need",
+  "publication_year": 2017,
+  "publication_date": "2017-06-12",
+  "type": "conference-paper",
+  "biblio": {
+   "volume": "30",
+   "issue": null,
+   "first_page": "5998",
+   "last_page": "6008"
+  },
+  "authorships": [
+   {
+    "author": {
+     "display_name": "Ashish Vaswani"
+    }
+   },
+   {
+    "author": {
+     "display_name": "Noam Shazeer"
+    }
+   },
+   {
+    "author": {
+     "display_name": "Niki Jitendra Parmar"
+    }
+   },
+   {
+    "author": {
+     "display_name": "Jakob Uszkoreit"
+    }
+   },
+   {
+    "author": {
+     "display_name": "Llion Jones"
+    }
+   },
+   {
+    "author": {
+     "display_name": "Aidan N. Gomez"
+    }
+   },
+   {
+    "author": {
+     "display_name": "Łukasz Kaiser"
+    }
+   },
+   {
+    "author": {
+     "display_name": "Illia Polosukhin"
+    }
+   }
+  ],
+  "primary_location": {
+   "landing_page_url": "https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html",
+   "source": {
+    "display_name": "neural information processing systems",
+    "host_organization_name": "Neural Information Processing Systems Foundation"
+   }
+  }
+ }
+}

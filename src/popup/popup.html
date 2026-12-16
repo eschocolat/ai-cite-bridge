@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Cite Bridge</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div id="app" class="app" data-phase="extracting">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="../icons/icon32.png" width="30" height="30" alt="">
+        <div class="brand-text">
+          <span class="brand-name">AI Cite Bridge</span>
+          <span class="brand-sub" id="site-sub">Reading this page…</span>
+        </div>
+      </div>
+      <button id="plan-badge" class="plan-badge" type="button" aria-expanded="false" title="License status">Free</button>
+    </header>
+
+    <section id="pro-panel" class="pro-panel" hidden aria-label="Pro license">
+      <label class="pro-label" for="license-input">Pro license key</label>
+      <div class="pro-row">
+        <input id="license-input" class="text-input" type="text" autocomplete="off" spellcheck="false" placeholder="ACB1-XXXX-XXXX-XXXX-XXXX">
+        <button id="activate-btn" class="btn btn-primary btn-small" type="button">Activate</button>
+      </div>
+      <p class="pro-msg" id="license-msg" role="status"></p>
+      <div class="pro-foot">
+        <span class="pro-hint">Free: 5 sources per thread · Pro: unlimited exports</span>
+        <button id="deactivate-btn" class="link-btn" type="button" hidden>Deactivate</button>
+      </div>
+    </section>
+
+    <div id="status" class="status" role="status" aria-live="polite">
+      <div class="spinner" id="status-spinner" aria-hidden="true"></div>
+      <div class="status-text">
+        <strong id="status-title">Scanning for sources…</strong>
+        <p id="status-desc">Looking for citations on this Perplexity, ChatGPT or Gemini page.</p>
+      </div>
+      <button id="retry-btn" class="btn btn-ghost btn-small" type="button" hidden>Scan again</button>
+    </div>
+
+    <section id="toolbar" class="toolbar" hidden>
+      <label class="select-all"><input id="select-all" type="checkbox" checked><span>Select all</span></label>
+      <span id="selected-count" class="selected-count">0 selected</span>
+      <button id="refresh-btn" class="icon-btn" type="button" title="Re-extract sources from this page" aria-label="Refresh">↻</button>
+    </section>
+
+    <ul id="source-list" class="source-list" aria-label="Extracted sources" hidden></ul>
+
+    <section id="limit-banner" class="limit-banner" hidden>
+      <div class="limit-text">
+        <strong id="limit-title">5 of 12 sources included free</strong>
+        <span id="limit-sub">Unlock the rest with a Pro license key.</span>
+      </div>
+      <button id="unlock-btn" class="btn btn-outline btn-small" type="button">Unlock Pro</button>
+    </section>
+
+    <footer id="export-bar" class="export-bar" hidden>
+      <div class="format-tabs" role="tablist" aria-label="Export format">
+        <button class="format-tab active" type="button" data-format="bibtex" role="tab" aria-selected="true">BibTeX</button>
+        <button class="format-tab" type="button" data-format="ris" role="tab" aria-selected="false">RIS</button>
+        <button class="format-tab" type="button" data-format="csljson" role="tab" aria-selected="false">CSL-JSON</button>
+      </div>
+      <div class="export-actions">
+        <button id="copy-btn" class="btn btn-secondary" type="button">Copy</button>
+        <button id="download-btn" class="btn btn-primary" type="button">Download .bib</button>
+      </div>
+    </footer>
+
+    <p class="privacy-note">Runs locally in your browser. Only DOIs and titles are sent to Crossref &amp; OpenAlex to verify metadata.</p>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="../lib/extractor-core.js"></script>
+  <script src="../lib/verify.js"></script>
+  <script src="../lib/exporters.js"></script>
+  <script src="../lib/license.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

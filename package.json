@@ -1,0 +1,16 @@
+{
+  "name": "ai-cite-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome MV3 extension: turn Perplexity / ChatGPT / Gemini source lists into verified citations (BibTeX, RIS, CSL-JSON, Zotero).",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "icons": "python3 scripts/make-icons.py",
+    "package": "python3 scripts/package.py",
+    "keygen": "node scripts/generate-license-key.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "^25.0.1"
+  }
+}

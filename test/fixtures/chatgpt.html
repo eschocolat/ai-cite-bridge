@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ChatGPT - Transformer citations</title>
+</head>
+<body>
+  <div class="flex">
+    <nav aria-label="Chat history">
+      <a href="/c/abc-123">Earlier chat</a>
+      <a href="https://help.openai.com/">Help</a>
+    </nav>
+
+    <main>
+      <article data-testid="conversation-turn-1" data-turn="user">
+        <div data-message-author-role="user">
+          <div class="whitespace-pre-wrap">Find papers on transformers. I also read https://example.com/user-link earlier.</div>
+        </div>
+      </article>
+
+      <article data-testid="conversation-turn-2" data-turn="assistant">
+        <div data-message-author-role="assistant">
+          <div class="markdown prose">
+            <p>
+              Two foundational papers:
+              <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention Is All You Need</a>
+              and
+              <a href="https://www.nature.com/articles/nature14539" target="_blank" rel="noopener">Deep learning</a>.
+            </p>
+            <p>See also <a href="https://pubmed.ncbi.nlm.nih.gov/26017442/">a PubMed record</a>.</p>
+          </div>
+          <div class="sources-section">
+            <h3>Sources</h3>
+            <ul>
+              <li><a href="https://www.nature.com/articles/nature14539?utm_campaign=chatgpt">nature.com — Deep learning</a></li>
+              <li><a href="https://arxiv.org/abs/1706.03762">arxiv.org — Attention Is All You Need</a></li>
+            </ul>
+          </div>
+        </div>
+      </article>
+    </main>
+  </div>
+</body>
+</html>

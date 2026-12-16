@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "AI Cite Bridge – Citations to Zotero",
+  "short_name": "Cite Bridge",
+  "version": "0.1.0",
+  "description": "Export Perplexity, ChatGPT & Gemini sources as verified citations to BibTeX, RIS, CSL-JSON and Zotero.",
+  "minimum_chrome_version": "102",
+  "permissions": ["activeTab", "storage", "scripting"],
+  "action": {
+    "default_title": "AI Cite Bridge – extract citations from this page",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

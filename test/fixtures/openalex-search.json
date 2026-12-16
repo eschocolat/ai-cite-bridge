@@ -1,0 +1,196 @@
+{
+ "provenance": {
+  "url": "https://api.openalex.org/works?search=Attention%20Is%20All%20You%20Need&per-page=3",
+  "fetchedAt": "2026-12-17"
+ },
+ "meta": {
+  "notice": "No API key, so this request shares one free daily budget ($0.10) with everyone on your network's IP address. The mailto parameter doesn't raise this limit. Get a free key with its own $1/day at https://openalex.org/settings/api and add api_key=YOUR_KEY to your requests. An AI agent can get one for its user in one call: POST https://api.openalex.org/api-keys with {\"email\": \"<your user's email>\"}; we email them a link, and the key works once they click it. Docs for agents: https://help.openalex.org/llms.txt",
+  "count": 4335724,
+  "db_response_time_ms": 868,
+  "page": 1,
+  "per_page": 3,
+  "groups_count": null,
+  "x_query": {
+   "oql": "get works with (Attention Is All You Need) in the title, abstract, or full text",
+   "x_new_oql": "get works with (Attention Is All You Need) in the title, abstract, or full text",
+   "oqo": {
+    "get_rows": "works",
+    "filter_rows": [
+     {
+      "column_id": "fulltext.search",
+      "value": "Attention Is All You Need",
+      "operator": "has"
+     }
+    ]
+   },
+   "url": "/works?filter=fulltext.search:Attention Is All You Need&per_page=3",
+   "order": "best matches first",
+   "order_default": true
+  },
+  "cost_usd": 0.001
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W2626778328",
+   "doi": "https://doi.org/10.48550/arxiv.1706.03762",
+   "title": "Attention Is All You Need",
+   "display_name": "Attention Is All You Need",
+   "publication_year": 2017,
+   "publication_date": "2017-06-12",
+   "type": "conference-paper",
+   "biblio": {
+    "volume": "30",
+    "issue": null,
+    "first_page": "5998",
+    "last_page": "6008"
+   },
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Ashish Vaswani"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Noam Shazeer"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Niki Jitendra Parmar"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Jakob Uszkoreit"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Llion Jones"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Aidan N. Gomez"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Łukasz Kaiser"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Illia Polosukhin"
+     }
+    }
+   ],
+   "primary_location": {
+    "landing_page_url": "https://proceedings.neurips.cc/paper_files/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html",
+    "source": {
+     "display_name": "neural information processing systems",
+     "host_organization_name": "Neural Information Processing Systems Foundation"
+    }
+   }
+  },
+  {
+   "id": "https://openalex.org/W3163652268",
+   "doi": "https://doi.org/10.1109/icassp39728.2021.9413901",
+   "title": "Attention Is All You Need In Speech Separation",
+   "display_name": "Attention Is All You Need In Speech Separation",
+   "publication_year": 2021,
+   "publication_date": "2021-05-13",
+   "type": "conference-paper",
+   "biblio": {
+    "volume": null,
+    "issue": null,
+    "first_page": "21",
+    "last_page": "25"
+   },
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Cem Subakan"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Mirco Ravanelli"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Samuele Cornell"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Mirko Bronzi"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Jianyuan Zhong"
+     }
+    }
+   ],
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.1109/icassp39728.2021.9413901",
+    "source": {
+     "display_name": "IEEE International Conference on Acoustics Speech and Signal Processing",
+     "host_organization_name": "Institute of Electrical and Electronics Engineers"
+    }
+   }
+  },
+  {
+   "id": "https://openalex.org/W2997150500",
+   "doi": "https://doi.org/10.1609/aaai.v34i07.6693",
+   "title": "Channel Attention Is All You Need for Video Frame Interpolation",
+   "display_name": "Channel Attention Is All You Need for Video Frame Interpolation",
+   "publication_year": 2020,
+   "publication_date": "2020-04-03",
+   "type": "conference-paper",
+   "biblio": {
+    "volume": "34",
+    "issue": "07",
+    "first_page": "10663",
+    "last_page": "10671"
+   },
+   "authorships": [
+    {
+     "author": {
+      "display_name": "Myungsub Choi"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Heewon Kim"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Bohyung Han"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Ning Xu"
+     }
+    },
+    {
+     "author": {
+      "display_name": "Kyoung Mu Lee"
+     }
+    }
+   ],
+   "primary_location": {
+    "landing_page_url": "https://doi.org/10.1609/aaai.v34i07.6693",
+    "source": {
+     "display_name": "Proceedings of the AAAI Conference on Artificial Intelligence",
+     "host_organization_name": "Association for the Advancement of Artificial Intelligence"
+    }
+   }
+  }
+ ]
+}

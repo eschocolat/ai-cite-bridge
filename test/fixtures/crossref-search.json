@@ -1,0 +1,131 @@
+{
+ "provenance": {
+  "url": "https://api.crossref.org/works?query.bibliographic=Attention%20Is%20All%20You%20Need&rows=3",
+  "fetchedAt": "2026-12-17"
+ },
+ "status": "ok",
+ "message": {
+  "items": [
+   {
+    "DOI": "10.1007/978-3-031-84300-6_13",
+    "title": [
+     "Is Attention All You Need?"
+    ],
+    "author": [
+     {
+      "given": "Patrick",
+      "family": "Mineault"
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2025
+      ]
+     ]
+    },
+    "published-print": {
+     "date-parts": [
+      [
+       2025
+      ]
+     ]
+    },
+    "published-online": {
+     "date-parts": [
+      [
+       2025,
+       7,
+       16
+      ]
+     ]
+    },
+    "created": {
+     "date-parts": [
+      [
+       2025,
+       7,
+       15
+      ]
+     ],
+     "date-time": "2025-07-15T14:47:13Z",
+     "timestamp": 1752590833000
+    },
+    "container-title": [
+     "From Human Attention to Computational Attention"
+    ],
+    "publisher": "Springer Nature Switzerland",
+    "page": "297-314",
+    "type": "book-chapter",
+    "URL": "https://doi.org/10.1007/978-3-031-84300-6_13"
+   },
+   {
+    "DOI": "10.2139/ssrn.4993784",
+    "title": [
+     "Attention Is All You Need: An Analysis Of The Valuation Of Artificial Intelligence Tokens"
+    ],
+    "author": [
+     {
+      "given": "Mfon",
+      "family": "Akpan"
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2024
+      ]
+     ]
+    },
+    "created": {
+     "date-parts": [
+      [
+       2024,
+       12,
+       19
+      ]
+     ],
+     "date-time": "2024-12-19T12:55:32Z",
+     "timestamp": 1734612932000
+    },
+    "publisher": "Elsevier BV",
+    "type": "posted-content",
+    "URL": "https://doi.org/10.2139/ssrn.4993784",
+    "abstract": "<jats:p>This study discusses the parameters that define the value of artificial intelligence (AI) tokens based on user interaction, their pricing mechanism, and their correlation with the predicted value thus evaluating AI token valuation based on user engagement, pricing, and website visits. This study tests hypotheses that examine the factors that influence the value of AI tokens. Using data from ten AI tokens, the study employs correlation and regression analyses to examine these relationships. The results show that monthly active users (MAU) and website visits significantly predict valuation, while pricing shows a marginal effect. This research provides insights for stakeholders in understanding economic factors affecting AI token values, emphasizing user engagement and pricing strategies.&amp;nbsp;</jats:p>"
+   },
+   {
+    "DOI": "10.2139/ssrn.5967774",
+    "title": [
+     "Attention is All You Need... Unless You Are a CISO: The Inherent Incompatibility Between Transformer Architectures and Zero-Trust Environments"
+    ],
+    "author": [
+     {
+      "given": "Giuseppe",
+      "family": "Canale"
+     }
+    ],
+    "issued": {
+     "date-parts": [
+      [
+       2026
+      ]
+     ]
+    },
+    "created": {
+     "date-parts": [
+      [
+       2026,
+       1,
+       20
+      ]
+     ],
+     "date-time": "2026-01-20T18:45:25Z",
+     "timestamp": 1768934725000
+    },
+    "publisher": "Elsevier BV",
+    "type": "posted-content",
+    "URL": "https://doi.org/10.2139/ssrn.5967774"
+   }
+  ]
+ }
+}
