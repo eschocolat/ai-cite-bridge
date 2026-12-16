@@ -10,7 +10,9 @@
   var core = B.core;
   var verify = B.verify;
   var exporters = B.exporters;
+  var config = B.config || {};
   var license = B.license;
+  var CHECKOUT_URL = config.CHECKOUT_URL || '';
 
   var CACHE_PREFIX = 'acb.cache.';
   var INJECT_FILES = ['lib/extractor-core.js', 'lib/site-adapters.js', 'content/content.js'];
@@ -31,6 +33,10 @@
     format: 'bibtex',
     isPro: false,
     licenseKey: '',
+    licenseProvider: '',
+    instanceId: null,
+    activating: false,
+    deactivating: false,
     verifyRunId: 0,
     tabId: null
   };
@@ -52,6 +58,8 @@
     els.siteSub = $('site-sub');
     els.planBadge = $('plan-badge');
     els.proPanel = $('pro-panel');
+    els.buyProLink = $('buy-pro-link');
+    els.bannerBuyLink = $('banner-buy-link');
     els.licenseInput = $('license-input');
     els.activateBtn = $('activate-btn');
     els.licenseMsg = $('license-msg');
@@ -250,6 +258,16 @@
     els.deactivateBtn.hidden = !state.isPro;
   }
 
+  function applyConfigLinks() {
+    var links = [els.buyProLink, els.bannerBuyLink];
+    for (var i = 0; i < links.length; i++) {
+      var link = links[i];
+      if (!link) continue;
+      if (CHECKOUT_URL) link.setAttribute('href', CHECKOUT_URL);
+      else link.hidden = true;
+    }
+  }
+
   function setLicenseMsg(text, kind) {
     els.licenseMsg.textContent = text || '';
     els.licenseMsg.className = 'pro-msg' + (kind === 'error' ? ' is-error' : kind === 'ok' ? ' is-ok' : '');
@@ -437,10 +455,42 @@
       if (license.isProLicense(stored)) {
         state.isPro = true;
         state.licenseKey = typeof stored === 'string' ? license.normalizeKey(stored) : stored.key;
+        state.licenseProvider = typeof stored === 'string'
+          ? 'offline-checksum'
+          : (stored.provider || (license.looksLikeOfflineKey(stored.key) ? 'offline-checksum' : ''));
+        state.instanceId = (typeof stored === 'object' && stored.instanceId) || null;
       } else {
         state.isPro = false;
         state.licenseKey = '';
+        state.licenseProvider = '';
+        state.instanceId = null;
       }
+    });
+  }
+
+  /**
+   * Re-check a stored Lemon Squeezy license on popup open. A key that the
+   * server explicitly rejects (refunded, disabled, expired, deactivated) is
+   * removed; a network failure keeps the stored Pro state so paying users are
+   * never locked out offline.
+   */
+  function revalidateStoredLicense() {
+    if (!state.isPro || state.licenseProvider !== 'lemonsqueezy' || !state.licenseKey) return Promise.resolve();
+    var key = state.licenseKey;
+    return license.validateKeyAsync(key, { instanceId: state.instanceId || undefined, fetchImpl: fetchImpl() }).then(function (res) {
+      if (res.valid) return;
+      if (!res.provider) return; // network / server trouble: keep local Pro state
+      if (res.reason === 'network' || res.reason === 'unavailable' || res.reason === 'rate_limited' || res.reason === 'server') return;
+      if (state.licenseKey !== key) return; // license changed while the request was in flight
+      state.isPro = false;
+      state.licenseKey = '';
+      state.licenseProvider = '';
+      state.instanceId = null;
+      return saveLicense(null).then(function () {
+        renderPlan();
+        applyLicenseChange();
+        setLicenseMsg('Pro license is no longer active: ' + license.failureMessage(res.reason), 'error');
+      });
     });
   }
 
@@ -466,21 +516,24 @@
     renderAll();
   }
 
-  function activateLicense() {
-    var raw = els.licenseInput.value;
-    var res = license.validateKey(raw);
-    if (!res.valid) {
-      var msg;
-      if (res.reason === 'empty') msg = 'Enter your Pro license key first.';
-      else if (res.reason === 'checksum') msg = 'That key is not valid. Check for typos or copy the full key from your receipt.';
-      else msg = 'Keys look like ACB1-XXXX-XXXX-XXXX-XXXX.';
-      setLicenseMsg(msg, 'error');
-      return;
+  function finishActivation(res) {
+    var stored = {
+      key: res.key,
+      plan: 'pro',
+      activatedAt: new Date().toISOString(),
+      provider: res.provider
+    };
+    if (res.provider === 'lemonsqueezy') {
+      stored.instanceId = res.instanceId || null;
+      stored.licenseStatus = res.licenseStatus || 'active';
+      if (res.activationLimit != null) stored.activationLimit = res.activationLimit;
+      if (res.activationUsage != null) stored.activationUsage = res.activationUsage;
     }
-    var stored = { key: res.key, plan: 'pro', activatedAt: new Date().toISOString(), provider: 'offline-checksum' };
-    saveLicense(stored).then(function () {
+    return saveLicense(stored).then(function () {
       state.isPro = true;
       state.licenseKey = res.key;
+      state.licenseProvider = res.provider;
+      state.instanceId = stored.instanceId || null;
       renderPlan();
       setLicenseMsg('Pro is active on this browser — all sources unlocked.', 'ok');
       applyLicenseChange();
@@ -488,16 +541,86 @@
     });
   }
 
-  function deactivateLicense() {
-    saveLicense(null).then(function () {
-      state.isPro = false;
-      state.licenseKey = '';
-      els.licenseInput.value = '';
-      renderPlan();
-      setLicenseMsg('Pro deactivated on this browser.', null);
-      applyLicenseChange();
-      showToast('Pro deactivated — free limit of ' + license.FREE_LIMIT + ' sources applies');
+  function activateLicense() {
+    var raw = els.licenseInput.value;
+    var input = String(raw == null ? '' : raw).trim();
+    if (!input) {
+      setLicenseMsg(license.failureMessage('empty'), 'error');
+      return;
+    }
+    // Offline demo keys stay local and synchronous.
+    if (license.looksLikeOfflineKey(input)) {
+      var res = license.validateKey(input);
+      if (!res.valid) {
+        setLicenseMsg(license.failureMessage(res.reason), 'error');
+        return;
+      }
+      finishActivation({ valid: true, key: res.key, plan: 'pro', provider: 'offline-checksum' });
+      return;
+    }
+    if (!license.looksLikeLemonKey(input)) {
+      setLicenseMsg(license.failureMessage('format'), 'error');
+      return;
+    }
+    if (state.activating) return;
+    state.activating = true;
+    els.activateBtn.disabled = true;
+    setLicenseMsg('Checking your license key with Lemon Squeezy…', null);
+    license.activateKey(input, { fetchImpl: fetchImpl() }).then(function (result) {
+      state.activating = false;
+      els.activateBtn.disabled = false;
+      if (!result.valid) {
+        setLicenseMsg(license.failureMessage(result.reason), 'error');
+        return;
+      }
+      return finishActivation(result);
+    }).catch(function () {
+      state.activating = false;
+      els.activateBtn.disabled = false;
+      setLicenseMsg(license.failureMessage('server'), 'error');
     });
+  }
+
+  function deactivateLicense() {
+    if (state.deactivating) return;
+    var key = state.licenseKey;
+    var instanceId = state.instanceId;
+    var provider = state.licenseProvider;
+
+    function clearLocal() {
+      return saveLicense(null).then(function () {
+        state.isPro = false;
+        state.licenseKey = '';
+        state.licenseProvider = '';
+        state.instanceId = null;
+        els.licenseInput.value = '';
+        renderPlan();
+        setLicenseMsg('Pro deactivated on this browser.', null);
+        applyLicenseChange();
+        showToast('Pro deactivated — free limit of ' + license.FREE_LIMIT + ' sources applies');
+      });
+    }
+
+    if (provider === 'lemonsqueezy' && key) {
+      state.deactivating = true;
+      els.deactivateBtn.disabled = true;
+      setLicenseMsg('Releasing this browser activation…', null);
+      license.deactivateKey(key, instanceId, { fetchImpl: fetchImpl() }).then(function (res) {
+        state.deactivating = false;
+        els.deactivateBtn.disabled = false;
+        if (!res.ok) {
+          setLicenseMsg(license.failureMessage(res.reason), 'error');
+          return;
+        }
+        return clearLocal();
+      }, function () {
+        state.deactivating = false;
+        els.deactivateBtn.disabled = false;
+        setLicenseMsg(license.failureMessage('server'), 'error');
+      });
+      return;
+    }
+    clearLocal();
   }
 
   /* ------------------------------------------------------------------ *
@@ -839,10 +962,12 @@
 
   function init() {
     cacheEls();
+    applyConfigLinks();
     bindEvents();
     loadLicense().then(function () {
       renderPlan();
       startExtraction();
+      revalidateStoredLicense();
     });
   }
 
@@ -860,6 +985,7 @@
       startExtraction: startExtraction,
       activateLicense: activateLicense,
       deactivateLicense: deactivateLicense,
+      revalidateStoredLicense: revalidateStoredLicense,
       buildExportPayload: buildExportPayload,
       cacheAdapter: cacheAdapter
     };

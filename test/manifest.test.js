@@ -53,6 +53,7 @@ test('popup.html loads every runtime module and no inline scripts', () => {
     '../lib/extractor-core.js',
     '../lib/verify.js',
     '../lib/exporters.js',
+    '../lib/config.js',
     '../lib/license.js',
     'popup.js'
   ]);

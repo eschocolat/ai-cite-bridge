@@ -20,7 +20,10 @@
     </header>
 
     <section id="pro-panel" class="pro-panel" hidden aria-label="Pro license">
-      <label class="pro-label" for="license-input">Pro license key</label>
+      <div class="pro-head">
+        <label class="pro-label" for="license-input">Pro license key</label>
+        <a id="buy-pro-link" class="buy-link" href="#" target="_blank" rel="noopener noreferrer">Get Pro License ($19)</a>
+      </div>
       <div class="pro-row">
         <input id="license-input" class="text-input" type="text" autocomplete="off" spellcheck="false" placeholder="ACB1-XXXX-XXXX-XXXX-XXXX">
         <button id="activate-btn" class="btn btn-primary btn-small" type="button">Activate</button>
@@ -54,7 +57,10 @@
         <strong id="limit-title">5 of 12 sources included free</strong>
         <span id="limit-sub">Unlock the rest with a Pro license key.</span>
       </div>
-      <button id="unlock-btn" class="btn btn-outline btn-small" type="button">Unlock Pro</button>
+      <div class="limit-actions">
+        <a id="banner-buy-link" class="btn btn-primary btn-small" href="#" target="_blank" rel="noopener noreferrer">Get Pro License ($19)</a>
+        <button id="unlock-btn" class="btn btn-ghost btn-small" type="button">Enter key</button>
+      </div>
     </section>
 
     <footer id="export-bar" class="export-bar" hidden>
@@ -69,13 +75,14 @@
       </div>
     </footer>
 
-    <p class="privacy-note">Runs locally in your browser. Only DOIs and titles are sent to Crossref &amp; OpenAlex to verify metadata.</p>
+    <p class="privacy-note">Runs locally. DOIs/titles → Crossref &amp; OpenAlex; license key → Lemon Squeezy.</p>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
   <script src="../lib/extractor-core.js"></script>
   <script src="../lib/verify.js"></script>
   <script src="../lib/exporters.js"></script>
+  <script src="../lib/config.js"></script>
   <script src="../lib/license.js"></script>
   <script src="popup.js"></script>
 </body>

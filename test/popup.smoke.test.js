@@ -12,6 +12,7 @@ const SCRIPTS = [
   'lib/extractor-core.js',
   'lib/verify.js',
   'lib/exporters.js',
+  'lib/config.js',
   'lib/license.js',
   'popup/popup.js'
 ];
@@ -125,7 +126,7 @@ async function setupPopup(extractionResult, options = {}) {
   const chromeMock = makeChromeMock(extractionResult, options.storage);
   window.chrome = chromeMock.api;
   const fetchMock = makeFetch(options.routes || defaultRoutes());
-  window.fetch = fetchMock.fetch;
+  window.fetch = typeof options.wrapFetch === 'function' ? options.wrapFetch(fetchMock.fetch) : fetchMock.fetch;
   window.HTMLAnchorElement.prototype.click = function () {
     window.__anchorClicks.push({ download: this.download, href: this.href });
   };
@@ -354,6 +355,188 @@ test('popup: a stored Pro license is honoured on the next open', async () => {
     assert.equal(document.getElementById('selected-count').textContent, '7 selected');
   } finally {
     dom.window.close();
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * Lemon Squeezy licence flow in the popup
+ * ------------------------------------------------------------------ */
+
+const LEMON_KEY = '38b1460a-5104-4067-a91d-77b872934d51';
+const LEMON_INSTANCE = '47596ad9-a811-4ebf-ac8a-03fc7b6d2a17';
+
+function lemonRoute(calls, handler) {
+  return async (url, init) => {
+    const body = init && init.body ? new URLSearchParams(init.body) : new URLSearchParams();
+    calls.push({ url: String(url), body, method: init && init.method, headers: init && init.headers });
+    return handler(String(url), body);
+  };
+}
+
+function installLemonFetch(window, baseFetch, calls, handler) {
+  window.fetch = async (url, init) => {
+    if (String(url).startsWith('https://api.lemonsqueezy.com/v1/licenses/')) {
+      return lemonRoute(calls, handler)(url, init);
+    }
+    return baseFetch(url, init);
+  };
+}
+
+function lemonAwareFetch(baseFetch, calls, handler) {
+  return async (url, init) => {
+    if (String(url).startsWith('https://api.lemonsqueezy.com/v1/licenses/')) {
+      return lemonRoute(calls, handler)(url, init);
+    }
+    return baseFetch(url, init);
+  };
+}
+
+test('popup: Lemon Squeezy key activates via API with instance_id, then deactivate calls /deactivate', async () => {
+  const extraction = extractionFromPerplexityFixture(5);
+  const ctx = await setupPopup(extraction);
+  const { window, document, dom, chromeMock, fetchMock } = ctx;
+  const calls = [];
+  installLemonFetch(window, fetchMock.fetch, calls, (url) => {
+    if (url.endsWith('/activate')) {
+      return { ok: true, status: 200, json: async () => ({
+        activated: true, error: null,
+        license_key: { status: 'active', key: LEMON_KEY, activation_limit: 1, activation_usage: 1 },
+        instance: { id: LEMON_INSTANCE, name: 'AI Cite Bridge Chrome' },
+        meta: {}
+      }) };
+    }
+    if (url.endsWith('/deactivate')) {
+      return { ok: true, status: 200, json: async () => ({ deactivated: true, error: null, license_key: { status: 'active' } }) };
+    }
+    return { ok: false, status: 404, json: async () => ({ valid: false, error: 'license_key not found.' }) };
+  });
+  try {
+    assert.ok(await waitFor(() => window.__AI_CITE_BRIDGE_POPUP__.state.phase === 'ready'));
+    await waitUntilVerified(window, 7);
+
+    document.getElementById('plan-badge').click();
+    const input = document.getElementById('license-input');
+    const msg = document.getElementById('license-msg');
+
+    // Pro purchase link comes from config.js
+    const buyHref = document.getElementById('buy-pro-link').getAttribute('href');
+    assert.match(buyHref, /lemonsqueezy\.com\/checkout\/buy\//);
+    assert.equal(document.getElementById('banner-buy-link').getAttribute('href'), buyHref);
+    assert.equal(document.getElementById('buy-pro-link').textContent, 'Get Pro License ($19)');
+    assert.equal(document.getElementById('banner-buy-link').textContent, 'Get Pro License ($19)');
+
+    input.value = LEMON_KEY;
+    document.getElementById('activate-btn').click();
+    assert.ok(await waitFor(() => window.__AI_CITE_BRIDGE_POPUP__.state.isPro === true), 'isPro never became true');
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, 'https://api.lemonsqueezy.com/v1/licenses/activate');
+    assert.equal(calls[0].method, 'POST');
+    assert.equal(calls[0].body.get('license_key'), LEMON_KEY);
+    assert.equal(calls[0].body.get('instance_name'), 'AI Cite Bridge Chrome');
+    const stored = chromeMock.store[license.STORAGE_KEY];
+    assert.equal(stored.key, LEMON_KEY);
+    assert.equal(stored.plan, 'pro');
+    assert.equal(stored.provider, 'lemonsqueezy');
+    assert.equal(stored.instanceId, LEMON_INSTANCE);
+    assert.equal(stored.licenseStatus, 'active');
+    assert.equal(stored.activationLimit, 1);
+    assert.equal(stored.activationUsage, 1);
+    assert.match(stored.activatedAt, /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal(document.getElementById('plan-badge').textContent, 'Pro ✓');
+    assert.equal(document.querySelectorAll('#source-list .source-row.is-locked').length, 0);
+    assert.match(msg.textContent, /Pro is active/);
+
+    document.getElementById('deactivate-btn').click();
+    assert.ok(await waitFor(() => window.__AI_CITE_BRIDGE_POPUP__.state.isPro === false), 'isPro never became false');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].url, 'https://api.lemonsqueezy.com/v1/licenses/deactivate');
+    assert.equal(calls[1].body.get('license_key'), LEMON_KEY);
+    assert.equal(calls[1].body.get('instance_id'), LEMON_INSTANCE);
+    assert.equal(chromeMock.store[license.STORAGE_KEY], undefined);
+    assert.equal(document.getElementById('plan-badge').textContent, 'Free');
+    assert.equal(document.querySelectorAll('#source-list .source-row.is-locked').length, 2);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('popup: Lemon Squeezy activation errors keep the free plan and show why', async () => {
+  const extraction = extractionFromPerplexityFixture(0);
+  const ctx = await setupPopup(extraction);
+  const { window, document, dom, chromeMock, fetchMock } = ctx;
+  installLemonFetch(window, fetchMock.fetch, [], () => ({ ok: false, status: 400, json: async () => ({
+    activated: false, error: 'This license key has reached the activation limit.'
+  }) }));
+  try {
+    assert.ok(await waitFor(() => window.__AI_CITE_BRIDGE_POPUP__.state.phase === 'ready'));
+    document.getElementById('plan-badge').click();
+    document.getElementById('license-input').value = LEMON_KEY;
+    document.getElementById('activate-btn').click();
+    assert.ok(await waitFor(() => /activation limit/.test(document.getElementById('license-msg').textContent)));
+    assert.equal(document.getElementById('license-msg').className, 'pro-msg is-error');
+    assert.equal(window.__AI_CITE_BRIDGE_POPUP__.state.isPro, false);
+    assert.equal(chromeMock.store[license.STORAGE_KEY], undefined);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('popup: stored Lemon Squeezy license is re-validated on open and kept when offline', async () => {
+  const extraction = extractionFromPerplexityFixture(0);
+  const record = { key: LEMON_KEY, plan: 'pro', provider: 'lemonsqueezy', instanceId: LEMON_INSTANCE, activatedAt: '2026-12-17T00:00:00.000Z' };
+
+  // Valid on the server → stays Pro
+  const validCalls = [];
+  let ctx = await setupPopup(extraction, {
+    storage: { [license.STORAGE_KEY]: Object.assign({}, record) },
+    wrapFetch: (base) => lemonAwareFetch(base, validCalls, () => ({ ok: true, status: 200, json: async () => ({
+      valid: true, error: null, license_key: { status: 'active', activation_limit: 2, activation_usage: 1 },
+      instance: { id: LEMON_INSTANCE, name: 'AI Cite Bridge Chrome' }, meta: {}
+    }) }))
+  });
+  try {
+    assert.ok(await waitFor(() => validCalls.length === 1), '/validate was not called on open');
+    assert.equal(validCalls[0].url, 'https://api.lemonsqueezy.com/v1/licenses/validate');
+    assert.equal(validCalls[0].body.get('license_key'), LEMON_KEY);
+    assert.equal(validCalls[0].body.get('instance_id'), LEMON_INSTANCE);
+    assert.equal(ctx.window.__AI_CITE_BRIDGE_POPUP__.state.isPro, true);
+    assert.equal(ctx.document.getElementById('plan-badge').textContent, 'Pro ✓');
+    assert.ok(ctx.chromeMock.store[license.STORAGE_KEY]);
+  } finally {
+    ctx.dom.window.close();
+  }
+
+  // Rejected by the server (refunded / disabled / deactivated) → Free again
+  const rejectCalls = [];
+  ctx = await setupPopup(extraction, {
+    storage: { [license.STORAGE_KEY]: Object.assign({}, record) },
+    wrapFetch: (base) => lemonAwareFetch(base, rejectCalls, () => ({ ok: false, status: 404, json: async () => ({ valid: false, error: 'license_key not found.' }) }))
+  });
+  try {
+    assert.ok(await waitFor(() => rejectCalls.length === 1 && ctx.window.__AI_CITE_BRIDGE_POPUP__.state.isPro === false), 'rejected license stayed Pro');
+    assert.equal(rejectCalls.length, 1);
+    assert.equal(ctx.document.getElementById('plan-badge').textContent, 'Free');
+    assert.equal(ctx.chromeMock.store[license.STORAGE_KEY], undefined);
+    assert.match(ctx.document.getElementById('license-msg').textContent, /no longer active/);
+  } finally {
+    ctx.dom.window.close();
+  }
+
+  // Network down → do not lock the paying user out
+  const offlineCalls = [];
+  ctx = await setupPopup(extraction, {
+    storage: { [license.STORAGE_KEY]: Object.assign({}, record) },
+    wrapFetch: (base) => lemonAwareFetch(base, offlineCalls, () => { throw new Error('offline'); })
+  });
+  try {
+    await sleep(50);
+    assert.equal(offlineCalls.length, 1);
+    assert.equal(ctx.window.__AI_CITE_BRIDGE_POPUP__.state.isPro, true);
+    assert.equal(ctx.document.getElementById('plan-badge').textContent, 'Pro ✓');
+    assert.ok(ctx.chromeMock.store[license.STORAGE_KEY]);
+  } finally {
+    ctx.dom.window.close();
   }
 });
 
