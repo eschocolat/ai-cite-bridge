@@ -52,12 +52,12 @@ HOW TO USE
 
 PRIVACY FIRST
 • Reads the active tab only when you click the extension (activeTab permission). No content scripts, no browsing history, no background tracking.
-• Runs locally in your browser. Only the DOI or title of a selected source is sent to the public Crossref (api.crossref.org) and OpenAlex (api.openalex.org) APIs to verify metadata, and a Pro license key you enter is sent to the Lemon Squeezy License API to activate or validate your purchase. Page content is never uploaded to our servers — we don't have any.
+• Runs locally in your browser. Only the DOI or title of a selected source is sent to the public Crossref (api.crossref.org) and OpenAlex (api.openalex.org) APIs to verify metadata, and a Pro license key you enter is sent to the public Polar License API (api.polar.sh) to activate or validate your purchase. Page content is never uploaded to our servers — we don't have any.
 • No analytics, no ads, no data sale.
 
 FREE & PRO
 • Free: up to 5 sources per thread, all export formats, BibTeX/RIS/CSL-JSON.
-• Pro: unlimited sources per thread and unlimited exports (one-time $19 license key from Lemon Squeezy; enter the key in the popup).
+• Pro: unlimited sources per thread and unlimited exports (one-time $19 license key from Polar; enter the key in the popup).
 
 NOTES
 • Supported sites: Perplexity (perplexity.ai), ChatGPT (chatgpt.com), Gemini (gemini.google.com). Other sites show a friendly "unsupported site" hint.
@@ -89,14 +89,14 @@ AI Cite Bridge has one purpose: extract the citation/source list from the AI cha
 
 ### Are you using remote code? 
 ```
-No — all executable code is bundled in the extension package. The extension only calls the public JSON APIs api.crossref.org, api.openalex.org and api.lemonsqueezy.com (License API), which return data, not code.
+No — all executable code is bundled in the extension package. The extension only calls the public JSON APIs api.crossref.org, api.openalex.org and api.polar.sh (License API), which return data, not code.
 ```
 
 ### Data usage disclosures (check all that apply)
 - [x] **Website content** — "Source titles, URLs and link text on the active Perplexity/ChatGPT/Gemini tab are read locally when the user clicks the extension. Only the DOI or title of a source is sent to Crossref/OpenAlex for verification."
 - [ ] Personally identifiable information — No
 - [ ] Health information — No
-- [ ] Financial and payment information — No (payment is handled by Lemon Squeezy's checkout; the extension only sends the license key to the Lemon Squeezy License API to activate/validate Pro)
+- [ ] Financial and payment information — No (payment is handled by Polar's checkout; the extension only sends the license key to the Polar License API to activate/validate Pro)
 - [ ] Authentication information — No
 - [ ] Personal communications — No
 - [ ] Location — No
@@ -126,7 +126,7 @@ https://versoaside.com/privacy
 - [ ] 스크린샷 2장(`store/screenshots/*.png`, 1280×800) 업로드 — 첫 장을 대표로 지정
 - [ ] ZIP(`dist/releases/ai-cite-bridge-v0.1.0.zip`) 업로드 → 심사 오류 0건 확인
 - [ ] **Visibility: Unlisted로 먼저 제출** → 승인 후 공개 전환(또는 바로 공개)
-- [ ] 유료 판매 전: Lemon Squeezy에서 $19 일회성 상품 생성 → `src/lib/config.js`의 `CHECKOUT_URL` 한 줄 교체 → 실제 키로 Activate/Validate/Deactivate 1회씩 실측
+- [ ] 유료 판매 전: Polar `Versoaside` 조직 claim + 계정 심사(사업자·신분증·정산 계좌) → 실제 구매 1건으로 키 발급·Activate/Validate/Deactivate 실측 (상품·체크아웃 링크는 이미 생성됨: `AI Cite Bridge Pro` $19 일회성)
 - [ ] (선택) 스토어 등록 후 롱테일 키워드: "export perplexity citations to zotero", "chatgpt citations to bibtex", "gemini to zotero", "ai citations exporter"
 
 ---
@@ -136,6 +136,6 @@ https://versoaside.com/privacy
 1. **권한 최소화** — 요청 권한은 `activeTab`, `scripting`, `storage` 3개뿐이고 `host_permissions`·`content_scripts`가 없습니다. 심사자는 "설치 시 사이트 접근 경고 없음"을 확인할 수 있습니다.
 2. **단일 목적이 한 문장** — "AI 채팅 페이지의 출처 목록 → 검증 → BibTeX/RIS/CSL-JSON 내보내기".
 3. **원격 코드 없음** — 번들 코드만 실행, 외부는 JSON API 호출뿐.
-4. **개인정보 최소** — 페이지 내용은 로컬 처리, DOI/제목만 Crossref/OpenAlex로, Pro 키만 Lemon Squeezy License API로 전송. `PRIVACY.md`에 그대로 기재.
+4. **개인정보 최소** — 페이지 내용은 로컬 처리, DOI/제목만 Crossref/OpenAlex로, Pro 키만 Polar License API로 전송. `PRIVACY.md`에 그대로 기재.
 5. **설명과 UI 일치** — 스크린샷 2장은 실제 팝업 화면(무료 5건 제한 + Pro 활성화)을 그대로 렌더링한 것입니다.
 6. **상표 고지** — "not affiliated with Perplexity, OpenAI, Google or Zotero" 문구를 상세 설명에 포함했습니다.

@@ -101,11 +101,13 @@ test('isProLicense accepts only stored records with a valid key', () => {
 });
 
 /* ------------------------------------------------------------------ *
- * Lemon Squeezy License API
+ * Polar customer-portal License API
  * ------------------------------------------------------------------ */
 
-const LEMON_KEY = '38b1460a-5104-4067-a91d-77b872934d51';
-const INSTANCE_ID = '47596ad9-a811-4ebf-ac8a-03fc7b6d2a17';
+const POLAR_KEY = 'ACBPRO-1C285B2D-6CE6-4BC7-B8BE-ADB6A7E304DA';
+const ACTIVATION_ID = '47596ad9-a811-4ebf-ac8a-03fc7b6d2a17';
+const ORGANIZATION_ID = '32ba2366-a5cc-41c8-8cba-e68fc25368ff';
+const LICENSE_API = 'https://api.polar.sh/v1/customer-portal/license-keys';
 
 function jsonResponse(status, data) {
   return { ok: status >= 200 && status < 300, status, json: async () => data };
@@ -114,180 +116,199 @@ function jsonResponse(status, data) {
 function captureFetch(handler) {
   const calls = [];
   const fetchImpl = async (url, init) => {
-    const record = { url, init, body: new URLSearchParams(init.body) };
+    const record = { url, init, body: init && init.body ? JSON.parse(init.body) : {} };
     calls.push(record);
     return handler(url, init, record.body);
   };
   return { fetchImpl, calls };
 }
 
-test('Lemon Squeezy: activateKey activates a key with instance_name "AI Cite Bridge Chrome"', async () => {
+function grantedKey(overrides) {
+  return Object.assign({
+    id: 'lk_1',
+    created_at: '2026-12-17T00:00:00.000000Z',
+    modified_at: null,
+    organization_id: ORGANIZATION_ID,
+    customer_id: 'cus_1',
+    member_id: null,
+    benefit_id: '06cd3e5b-40a4-4cf7-b2a1-a68222e5f3b0',
+    key: POLAR_KEY,
+    display_key: 'ACBPRO-…04DA',
+    status: 'granted',
+    limit_activations: 3,
+    usage: 1,
+    limit_usage: null,
+    validations: 0,
+    last_validated_at: null,
+    expires_at: null
+  }, overrides || {});
+}
+
+test('Polar: activateKey activates a key labelled "AI Cite Bridge Chrome"', async () => {
   const { fetchImpl, calls } = captureFetch((url) => {
-    assert.equal(url, 'https://api.lemonsqueezy.com/v1/licenses/activate');
+    assert.equal(url, LICENSE_API + '/activate');
     return jsonResponse(200, {
-      activated: true,
-      error: null,
-      license_key: { id: 1, status: 'active', key: LEMON_KEY, activation_limit: 2, activation_usage: 1, expires_at: null },
-      instance: { id: INSTANCE_ID, name: 'AI Cite Bridge Chrome', created_at: '2026-12-17T00:00:00.000000Z' },
-      meta: { product_name: 'AI Cite Bridge Pro' }
+      id: ACTIVATION_ID,
+      license_key_id: 'lk_1',
+      label: 'AI Cite Bridge Chrome',
+      meta: {},
+      created_at: '2026-12-17T00:00:00.000000Z',
+      modified_at: null,
+      license_key: grantedKey()
     });
   });
 
-  const res = await license.activateKey('  ' + LEMON_KEY + '  ', { fetchImpl });
+  const res = await license.activateKey('  ' + POLAR_KEY + '  ', { fetchImpl });
   assert.equal(res.valid, true);
-  assert.equal(res.provider, 'lemonsqueezy');
-  assert.equal(res.key, LEMON_KEY);
-  assert.equal(res.instanceId, INSTANCE_ID);
-  assert.equal(res.licenseStatus, 'active');
-  assert.equal(res.activationLimit, 2);
+  assert.equal(res.provider, 'polar');
+  assert.equal(res.key, POLAR_KEY);
+  assert.equal(res.instanceId, ACTIVATION_ID);
+  assert.equal(res.licenseStatus, 'granted');
+  assert.equal(res.activationLimit, 3);
   assert.equal(res.activationUsage, 1);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers['Accept'], 'application/json');
-  assert.equal(calls[0].init.headers['Content-Type'], 'application/x-www-form-urlencoded');
-  assert.equal(calls[0].body.get('license_key'), LEMON_KEY);
-  assert.equal(calls[0].body.get('instance_name'), 'AI Cite Bridge Chrome');
+  assert.equal(calls[0].init.headers['Content-Type'], 'application/json');
+  assert.equal(calls[0].body.key, POLAR_KEY);
+  assert.equal(calls[0].body.label, 'AI Cite Bridge Chrome');
+  assert.equal(calls[0].body.organization_id, ORGANIZATION_ID);
 });
 
-test('Lemon Squeezy: activation errors are mapped to friendly reasons', async () => {
+test('Polar: activation errors are mapped to friendly reasons', async () => {
   const cases = [
-    [400, { activated: false, error: 'This license key has reached the activation limit.' }, 'activation_limit_reached'],
-    [404, { activated: false, error: 'license_key not found.' }, 'license_key_not_found'],
-    [400, { activated: false, error: 'This license key is disabled.' }, 'license_key_disabled'],
-    [400, { activated: false, error: 'This license key is expired.' }, 'license_key_expired'],
-    [400, { activated: false, error: "This license key's subscription is not active." }, 'subscription_inactive'],
+    [403, { error: 'NotPermitted', detail: 'The activation limit has been reached.' }, 'activation_limit_reached'],
+    [404, { error: 'ResourceNotFound', detail: 'License key not found.' }, 'license_key_not_found'],
+    [403, { error: 'NotPermitted', detail: 'The license key has been disabled.' }, 'license_key_disabled'],
+    [403, { error: 'NotPermitted', detail: 'The license key has been revoked.' }, 'license_key_disabled'],
+    [403, { error: 'NotPermitted', detail: 'The license key has expired.' }, 'license_key_expired'],
     [429, {}, 'rate_limited'],
     [500, {}, 'server']
   ];
   for (const [status, body, expected] of cases) {
     const { fetchImpl } = captureFetch(() => jsonResponse(status, body));
-    const res = await license.activateKey(LEMON_KEY, { fetchImpl });
+    const res = await license.activateKey(POLAR_KEY, { fetchImpl });
     assert.equal(res.valid, false, `status ${status}`);
-    assert.equal(res.provider, 'lemonsqueezy');
+    assert.equal(res.provider, 'polar');
     assert.equal(res.reason, expected, `status ${status} → ${JSON.stringify(body)}`);
     assert.equal(res.plan, null);
   }
 });
 
-test('Lemon Squeezy: network failure, missing fetch and bad JSON never throw', async () => {
-  const offline = await license.activateKey(LEMON_KEY, { fetchImpl: async () => { throw new Error('offline'); } });
+test('Polar: network failure, missing fetch and bad JSON never throw', async () => {
+  const offline = await license.activateKey(POLAR_KEY, { fetchImpl: async () => { throw new Error('offline'); } });
   assert.equal(offline.valid, false);
   assert.equal(offline.reason, 'network');
-  assert.match(license.failureMessage(offline.reason), /Couldn't reach Lemon Squeezy/);
+  assert.match(license.failureMessage(offline.reason), /Couldn't reach Polar/);
 
-  const unavailable = await license.activateKey(LEMON_KEY, { fetchImpl: null });
+  const unavailable = await license.activateKey(POLAR_KEY, { fetchImpl: null });
   assert.equal(unavailable.valid, false);
   assert.equal(unavailable.reason, 'unavailable');
 
-  const badJson = await license.activateKey(LEMON_KEY, {
+  const badJson = await license.activateKey(POLAR_KEY, {
     fetchImpl: async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('bad json'); } })
   });
   assert.equal(badJson.valid, false);
   assert.equal(badJson.reason, 'server');
 });
 
-test('Lemon Squeezy: validateKeyAsync validates a key + instance_id via /v1/licenses/validate', async () => {
+test('Polar: validateKeyAsync sends key, activation id, benefit and organization', async () => {
   const { fetchImpl, calls } = captureFetch((url, init, body) => {
-    assert.equal(url, 'https://api.lemonsqueezy.com/v1/licenses/validate');
-    assert.equal(body.get('license_key'), LEMON_KEY);
-    assert.equal(body.get('instance_id'), INSTANCE_ID);
-    return jsonResponse(200, {
-      valid: true,
-      error: null,
-      license_key: { id: 1, status: 'active', key: LEMON_KEY, activation_limit: 1, activation_usage: 1, expires_at: null },
-      instance: { id: INSTANCE_ID, name: 'AI Cite Bridge Chrome' },
-      meta: {}
-    });
+    assert.equal(url, LICENSE_API + '/validate');
+    assert.equal(body.key, POLAR_KEY);
+    assert.equal(body.activation_id, ACTIVATION_ID);
+    assert.equal(body.organization_id, ORGANIZATION_ID);
+    assert.equal(body.benefit_id, '06cd3e5b-40a4-4cf7-b2a1-a68222e5f3b0');
+    return jsonResponse(200, grantedKey({ limit_activations: 1, usage: 1 }));
   });
 
-  const res = await license.validateKeyAsync(LEMON_KEY, { instanceId: INSTANCE_ID, fetchImpl });
+  const res = await license.validateKeyAsync(POLAR_KEY, { instanceId: ACTIVATION_ID, fetchImpl });
   assert.equal(res.valid, true);
-  assert.equal(res.provider, 'lemonsqueezy');
-  assert.equal(res.key, LEMON_KEY);
-  assert.equal(res.licenseStatus, 'active');
+  assert.equal(res.provider, 'polar');
+  assert.equal(res.key, POLAR_KEY);
+  assert.equal(res.licenseStatus, 'granted');
   assert.equal(res.activationLimit, 1);
   assert.equal(calls.length, 1);
 
-  // Without instance_id (key-only validation) the parameter is omitted
-  const keyOnly = captureFetch(() => jsonResponse(200, {
-    valid: true, error: null, license_key: { status: 'active', key: LEMON_KEY }, instance: null, meta: {}
-  }));
-  const res2 = await license.validateKeyAsync(LEMON_KEY, { fetchImpl: keyOnly.fetchImpl });
+  // Without an activation id (key-only validation) the field is omitted
+  const keyOnly = captureFetch(() => jsonResponse(200, grantedKey()));
+  const res2 = await license.validateKeyAsync(POLAR_KEY, { fetchImpl: keyOnly.fetchImpl });
   assert.equal(res2.valid, true);
-  assert.equal(keyOnly.calls[0].body.get('instance_id'), null);
+  assert.equal(keyOnly.calls[0].body.activation_id, undefined);
 });
 
-test('Lemon Squeezy: validation rejects unknown, disabled, expired and mismatched instances', async () => {
-  const notFound = await license.validateKeyAsync(LEMON_KEY, {
-    fetchImpl: async () => jsonResponse(404, { valid: false, error: 'license_key not found.' })
+test('Polar: validation rejects unknown keys, spent activations, disabled and expired keys', async () => {
+  const notFound = await license.validateKeyAsync(POLAR_KEY, {
+    fetchImpl: async () => jsonResponse(404, { error: 'ResourceNotFound', detail: 'License key not found.' })
   });
   assert.equal(notFound.valid, false);
   assert.equal(notFound.reason, 'license_key_not_found');
   assert.equal(notFound.plan, null);
 
-  const instanceGone = await license.validateKeyAsync(LEMON_KEY, {
-    instanceId: INSTANCE_ID,
-    fetchImpl: async () => jsonResponse(404, { valid: false, error: 'instance_id not found.' })
+  const activationGone = await license.validateKeyAsync(POLAR_KEY, {
+    instanceId: ACTIVATION_ID,
+    fetchImpl: async () => jsonResponse(404, { error: 'ResourceNotFound', detail: 'Activation not found.' })
   });
-  assert.equal(instanceGone.valid, false);
-  assert.equal(instanceGone.reason, 'instance_not_found');
+  assert.equal(activationGone.valid, false);
+  assert.equal(activationGone.reason, 'instance_not_found');
 
-  const disabled = await license.validateKeyAsync(LEMON_KEY, {
-    fetchImpl: async () => jsonResponse(200, {
-      valid: false, error: 'This license key is disabled.', license_key: { status: 'disabled' }
-    })
+  const disabled = await license.validateKeyAsync(POLAR_KEY, {
+    fetchImpl: async () => jsonResponse(200, grantedKey({ status: 'disabled' }))
   });
   assert.equal(disabled.valid, false);
   assert.equal(disabled.reason, 'license_key_disabled');
 
-  const expired = await license.validateKeyAsync(LEMON_KEY, {
-    fetchImpl: async () => jsonResponse(200, {
-      valid: true, error: null, license_key: { status: 'expired' }, instance: { id: INSTANCE_ID }
-    })
+  const revoked = await license.validateKeyAsync(POLAR_KEY, {
+    fetchImpl: async () => jsonResponse(200, grantedKey({ status: 'revoked' }))
+  });
+  assert.equal(revoked.valid, false);
+  assert.equal(revoked.reason, 'license_key_disabled');
+
+  const expired = await license.validateKeyAsync(POLAR_KEY, {
+    fetchImpl: async () => jsonResponse(200, grantedKey({ status: 'granted', expires_at: '2020-01-01T00:00:00Z' }))
   });
   assert.equal(expired.valid, false);
   assert.equal(expired.reason, 'license_key_expired');
   assert.equal(expired.licenseStatus, 'expired');
 });
 
-test('Lemon Squeezy: deactivateKey releases this browser instance via /v1/licenses/deactivate', async () => {
+test('Polar: deactivateKey releases this browser activation with a 204 response', async () => {
   const { fetchImpl, calls } = captureFetch((url, init, body) => {
-    assert.equal(url, 'https://api.lemonsqueezy.com/v1/licenses/deactivate');
-    assert.equal(body.get('license_key'), LEMON_KEY);
-    assert.equal(body.get('instance_id'), INSTANCE_ID);
-    return jsonResponse(200, {
-      deactivated: true, error: null, license_key: { status: 'active', activation_usage: 0 }, meta: {}
-    });
+    assert.equal(url, LICENSE_API + '/deactivate');
+    assert.equal(body.key, POLAR_KEY);
+    assert.equal(body.activation_id, ACTIVATION_ID);
+    assert.equal(body.organization_id, ORGANIZATION_ID);
+    return { ok: true, status: 204, json: async () => { throw new SyntaxError('no body'); } };
   });
 
-  const res = await license.deactivateKey(LEMON_KEY, INSTANCE_ID, { fetchImpl });
-  assert.deepEqual(res, { ok: true, provider: 'lemonsqueezy' });
+  const res = await license.deactivateKey(POLAR_KEY, ACTIVATION_ID, { fetchImpl });
+  assert.deepEqual(res, { ok: true, provider: 'polar' });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].init.method, 'POST');
 
-  // Already removed on the Lemon Squeezy side → treat as deactivated
-  const gone = await license.deactivateKey(LEMON_KEY, INSTANCE_ID, {
-    fetchImpl: async () => jsonResponse(404, { deactivated: false, error: 'instance_id not found.' })
+  // Already removed on the Polar side → treat as deactivated
+  const gone = await license.deactivateKey(POLAR_KEY, ACTIVATION_ID, {
+    fetchImpl: async () => jsonResponse(404, { error: 'ResourceNotFound', detail: 'Activation not found.' })
   });
   assert.equal(gone.ok, true);
   assert.equal(gone.alreadyDeactivated, true);
 
   // Network failure keeps the local activation (slot not released)
-  const offline = await license.deactivateKey(LEMON_KEY, INSTANCE_ID, {
+  const offline = await license.deactivateKey(POLAR_KEY, ACTIVATION_ID, {
     fetchImpl: async () => { throw new Error('offline'); }
   });
   assert.equal(offline.ok, false);
   assert.equal(offline.reason, 'network');
 
-  // Missing instance id → cannot release; no request is sent
+  // Missing activation id → cannot release; no request is sent
   let called = false;
-  const noInstance = await license.deactivateKey(LEMON_KEY, null, { fetchImpl: async () => { called = true; throw new Error('nope'); } });
-  assert.equal(noInstance.ok, false);
-  assert.equal(noInstance.reason, 'instance_not_found');
+  const noActivation = await license.deactivateKey(POLAR_KEY, null, { fetchImpl: async () => { called = true; throw new Error('nope'); } });
+  assert.equal(noActivation.ok, false);
+  assert.equal(noActivation.reason, 'instance_not_found');
   assert.equal(called, false);
 });
 
-test('offline ACB1 demo keys keep working locally without calling Lemon Squeezy', async () => {
+test('offline ACB1 demo keys keep working locally without calling Polar', async () => {
   let called = false;
   const fetchImpl = async () => { called = true; throw new Error('should not be called'); };
   const key = license.generateKeyFromSeed('offline-demo-customer');
@@ -317,22 +338,23 @@ test('offline ACB1 demo keys keep working locally without calling Lemon Squeezy'
   assert.equal(called, false, 'offline keys must never hit the network');
 });
 
-test('key classification and stored Lemon Squeezy records', () => {
+test('key classification and stored Polar records', () => {
   const offline = license.generateKeyFromSeed('classify');
   assert.equal(license.looksLikeOfflineKey(offline), true);
   assert.equal(license.looksLikeOfflineKey(offline.toLowerCase().replace(/-/g, ' ')), true);
   assert.equal(license.looksLikeOfflineKey('ACB1-1234'), true);
-  assert.equal(license.looksLikeOfflineKey(LEMON_KEY), false);
-  assert.equal(license.looksLikeLemonKey(LEMON_KEY), true);
-  assert.equal(license.looksLikeLemonKey(LEMON_KEY.toUpperCase()), true);
-  assert.equal(license.looksLikeLemonKey('not-a-key'), false);
+  assert.equal(license.looksLikeOfflineKey(POLAR_KEY), false);
+  assert.equal(license.looksLikePolarKey(POLAR_KEY), true);
+  assert.equal(license.looksLikePolarKey(POLAR_KEY.toLowerCase()), true);
+  assert.equal(license.looksLikePolarKey('1c285b2d-6ce6-4bc7-b8be-adb6a7e304da'), true);
+  assert.equal(license.looksLikePolarKey('not-a-key'), false);
 
-  const record = { key: LEMON_KEY, plan: 'pro', provider: 'lemonsqueezy', instanceId: INSTANCE_ID };
+  const record = { key: POLAR_KEY, plan: 'pro', provider: 'polar', instanceId: ACTIVATION_ID };
   assert.equal(license.isProLicense(record), true);
-  assert.equal(license.isProLicense({ key: LEMON_KEY, plan: 'pro' }), false, 'needs provider lemonsqueezy');
-  assert.equal(license.isProLicense({ key: LEMON_KEY, plan: 'free', provider: 'lemonsqueezy' }), false);
-  assert.equal(license.isProLicense({ key: LEMON_KEY, plan: 'pro', provider: 'offline-checksum' }), false);
-  assert.equal(license.isProLicense(LEMON_KEY), false, 'bare Lemon keys are only trusted after activation');
+  assert.equal(license.isProLicense({ key: POLAR_KEY, plan: 'pro' }), false, 'needs provider polar');
+  assert.equal(license.isProLicense({ key: POLAR_KEY, plan: 'free', provider: 'polar' }), false);
+  assert.equal(license.isProLicense({ key: POLAR_KEY, plan: 'pro', provider: 'offline-checksum' }), false);
+  assert.equal(license.isProLicense(POLAR_KEY), false, 'bare Polar keys are only trusted after activation');
 
   // Distinct user-facing messages for each failure reason
   const reasons = ['empty', 'format', 'checksum', 'network', 'rate_limited', 'license_key_not_found',

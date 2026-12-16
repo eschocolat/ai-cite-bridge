@@ -469,13 +469,13 @@
   }
 
   /**
-   * Re-check a stored Lemon Squeezy license on popup open. A key that the
+   * Re-check a stored Polar license on popup open. A key that the
    * server explicitly rejects (refunded, disabled, expired, deactivated) is
    * removed; a network failure keeps the stored Pro state so paying users are
    * never locked out offline.
    */
   function revalidateStoredLicense() {
-    if (!state.isPro || state.licenseProvider !== 'lemonsqueezy' || !state.licenseKey) return Promise.resolve();
+    if (!state.isPro || state.licenseProvider !== 'polar' || !state.licenseKey) return Promise.resolve();
     var key = state.licenseKey;
     return license.validateKeyAsync(key, { instanceId: state.instanceId || undefined, fetchImpl: fetchImpl() }).then(function (res) {
       if (res.valid) return;
@@ -523,7 +523,7 @@
       activatedAt: new Date().toISOString(),
       provider: res.provider
     };
-    if (res.provider === 'lemonsqueezy') {
+    if (res.provider === 'polar') {
       stored.instanceId = res.instanceId || null;
       stored.licenseStatus = res.licenseStatus || 'active';
       if (res.activationLimit != null) stored.activationLimit = res.activationLimit;
@@ -558,14 +558,14 @@
       finishActivation({ valid: true, key: res.key, plan: 'pro', provider: 'offline-checksum' });
       return;
     }
-    if (!license.looksLikeLemonKey(input)) {
+    if (!license.looksLikePolarKey(input)) {
       setLicenseMsg(license.failureMessage('format'), 'error');
       return;
     }
     if (state.activating) return;
     state.activating = true;
     els.activateBtn.disabled = true;
-    setLicenseMsg('Checking your license key with Lemon Squeezy…', null);
+    setLicenseMsg('Checking your license key with Polar…', null);
     license.activateKey(input, { fetchImpl: fetchImpl() }).then(function (result) {
       state.activating = false;
       els.activateBtn.disabled = false;
@@ -601,7 +601,7 @@
       });
     }
 
-    if (provider === 'lemonsqueezy' && key) {
+    if (provider === 'polar' && key) {
       state.deactivating = true;
       els.deactivateBtn.disabled = true;
       setLicenseMsg('Releasing this browser activation…', null);

@@ -4,15 +4,19 @@
  *
  * Two kinds of keys are accepted:
  *
- *   1. Lemon Squeezy license keys (production)
- *      Purchased from the Lemon Squeezy checkout. Validated with the public
- *      License API (no API key needed, CORS enabled):
- *        POST https://api.lemonsqueezy.com/v1/licenses/activate
- *        POST https://api.lemonsqueezy.com/v1/licenses/validate
- *        POST https://api.lemonsqueezy.com/v1/licenses/deactivate
- *      Each activation creates an instance named "AI Cite Bridge Chrome";
- *      the returned instance id is stored next to the key so the browser can
- *      re-validate and release its activation slot on deactivate.
+ *   1. Polar license keys (production)
+ *      Purchased from the Polar checkout (Polar is the merchant of record).
+ *      Validated with the public customer-portal License API, which needs no
+ *      access token and is safe to call from an extension:
+ *        POST https://api.polar.sh/v1/customer-portal/license-keys/activate
+ *        POST https://api.polar.sh/v1/customer-portal/license-keys/validate
+ *        POST https://api.polar.sh/v1/customer-portal/license-keys/deactivate
+ *      Every request carries the store's public organization id (and the
+ *      product's benefit id on validate) so a key from another store cannot
+ *      unlock this extension. Each activation is labelled
+ *      "AI Cite Bridge Chrome"; the returned activation id is stored next to
+ *      the key so the browser can re-validate and release its slot on
+ *      deactivate.
  *
  *   2. Offline demo keys (development / demos only)
  *      Format: ACB1-XXXX-XXXX-XXXX-CCCC
@@ -38,9 +42,11 @@
   var KEY_LENGTH = 20;
   var STORAGE_KEY = 'acb.license.v1';
 
-  var LEMON_API_BASE = 'https://api.lemonsqueezy.com/v1/licenses';
-  var LEMON_INSTANCE_NAME = 'AI Cite Bridge Chrome';
-  var LEMON_KEY_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var POLAR_API_BASE = 'https://api.polar.sh/v1/customer-portal/license-keys';
+  var POLAR_INSTANCE_LABEL = 'AI Cite Bridge Chrome';
+  // Polar keys look like "ACBPRO-1C285B2D-6CE6-4BC7-B8BE-ADB6A7E304DA"; a bare
+  // UUID is also accepted (older keys, manual tests).
+  var POLAR_KEY_RE = /^(?:[A-Z0-9]{2,12}-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   function fnv1a(str) {
     var h = 0x811c9dc5;
@@ -136,13 +142,13 @@
     return compact.slice(0, PREFIX.length) === PREFIX;
   }
 
-  /** True when the input has the UUID shape Lemon Squeezy uses for license keys. */
-  function looksLikeLemonKey(raw) {
-    return LEMON_KEY_RE.test(String(raw == null ? '' : raw).trim());
+  /** True when the input has the shape Polar uses for license keys (PREFIX-UUID or UUID). */
+  function looksLikePolarKey(raw) {
+    return POLAR_KEY_RE.test(String(raw == null ? '' : raw).trim());
   }
 
   /* ------------------------------------------------------------------ *
-   * Lemon Squeezy License API
+   * Polar customer-portal License API
    * ------------------------------------------------------------------ */
 
   function defaultFetch() {
@@ -150,135 +156,163 @@
   }
 
   /**
-   * POST a form-encoded request to the Lemon Squeezy License API.
-   * Never rejects: resolves to { ok, status, data, error } where `error` is
-   * 'network' | 'unavailable' | null.
+   * Public store identifiers live in config.js: the browser exposes them on
+   * globalThis.AiCiteBridge.config (loaded before this file), the tests load
+   * the module directly.
    */
-  function lemonRequest(path, params, options) {
+  function configValue(name) {
+    var cfg = null;
+    if (typeof globalThis !== 'undefined' && globalThis.AiCiteBridge && globalThis.AiCiteBridge.config) {
+      cfg = globalThis.AiCiteBridge.config;
+    }
+    if ((!cfg || !cfg[name]) && typeof module === 'object' && module && module.exports) {
+      try { cfg = require('./config.js'); } catch (e) { cfg = null; }
+    }
+    return cfg && cfg[name] ? String(cfg[name]) : '';
+  }
+
+  /**
+   * POST a JSON request to the Polar customer-portal License API.
+   * Never rejects: resolves to { ok, status, data, error } where `error` is
+   * 'network' | 'unavailable' | 'unconfigured' | null.
+   */
+  function polarRequest(path, payload, options) {
     options = options || {};
     var fetchImpl = options.fetchImpl !== undefined ? options.fetchImpl : defaultFetch();
     if (typeof fetchImpl !== 'function') {
       return Promise.resolve({ ok: false, status: 0, data: null, error: 'unavailable' });
     }
-    var body = '';
-    var first = true;
-    for (var k in params) {
-      if (!Object.prototype.hasOwnProperty.call(params, k)) continue;
-      var v = params[k];
-      if (v == null || v === '') continue;
-      body += (first ? '' : '&') + encodeURIComponent(k) + '=' + encodeURIComponent(String(v));
-      first = false;
+    var organizationId = options.organizationId || configValue('POLAR_ORGANIZATION_ID');
+    if (!organizationId) {
+      return Promise.resolve({ ok: false, status: 0, data: null, error: 'unconfigured' });
     }
+    var body = {};
+    for (var k in payload) {
+      if (!Object.prototype.hasOwnProperty.call(payload, k)) continue;
+      if (payload[k] == null) continue;
+      body[k] = payload[k];
+    }
+    body.organization_id = organizationId;
     var init = {
       method: 'POST',
       headers: {
         'Accept': 'application/json',
-        'Content-Type': 'application/x-www-form-urlencoded'
+        'Content-Type': 'application/json'
       },
-      body: body
+      body: JSON.stringify(body)
     };
     return Promise.resolve()
-      .then(function () { return fetchImpl(LEMON_API_BASE + path, init); })
+      .then(function () { return fetchImpl(POLAR_API_BASE + path, init); })
       .then(function (res) {
         var status = res && typeof res.status === 'number' ? res.status : 0;
+        var ok = status >= 200 && status < 300;
         return Promise.resolve()
           .then(function () { return (res && typeof res.json === 'function') ? res.json() : null; })
           .then(function (data) {
-            return { ok: status >= 200 && status < 300, status: status, data: data || null, error: null };
+            return { ok: ok, status: status, data: data || null, error: null };
           }, function () {
-            return { ok: status >= 200 && status < 300, status: status, data: null, error: null };
+            // 204 (deactivate) and non-JSON errors carry no body.
+            return { ok: ok, status: status, data: null, error: null };
           });
       }, function () {
         return { ok: false, status: 0, data: null, error: 'network' };
       });
   }
 
-  function mapLemonError(message, status) {
-    var m = String(message || '').toLowerCase();
-    if (!m) {
-      if (status === 429) return 'rate_limited';
-      if (status === 0) return 'network';
-      return 'server';
-    }
-    if (m.indexOf('license_key not found') !== -1 || m.indexOf('license key not found') !== -1) return 'license_key_not_found';
-    if (m.indexOf('instance_id not found') !== -1 || m.indexOf('instance not found') !== -1) return 'instance_not_found';
-    if (m.indexOf('disabled') !== -1) return 'license_key_disabled';
+  /**
+   * Polar answers failures with { error, detail }. `detail` says which check
+   * failed, and a 404 means different things for a bare key and for a stored
+   * activation, so the caller passes which one it asked about.
+   */
+  function mapPolarError(detail, status, context) {
+    var m = String(detail || '').toLowerCase();
+    if (status === 429) return 'rate_limited';
+    if (status === 0) return 'network';
+    if (m.indexOf('limit') !== -1 && (m.indexOf('activation') !== -1 || m.indexOf('activations') !== -1)) return 'activation_limit_reached';
     if (m.indexOf('expired') !== -1) return 'license_key_expired';
-    if (m.indexOf('subscription') !== -1 && m.indexOf('active') !== -1) return 'subscription_inactive';
-    if (m.indexOf('activation limit') !== -1) return 'activation_limit_reached';
+    if (m.indexOf('revoked') !== -1 || m.indexOf('disabled') !== -1) return 'license_key_disabled';
+    if (status === 403) return 'license_key_disabled';
+    if (status === 404) return (context && context.activationId) ? 'instance_not_found' : 'license_key_not_found';
     return 'server';
   }
 
-  function lemonFailureReason(res, fallback) {
+  function polarFailureReason(res, fallback, context) {
     if (!res) return fallback || 'server';
-    if (res.error === 'network') return 'network';
-    if (res.error === 'unavailable') return 'unavailable';
-    if (res.status === 429) return 'rate_limited';
-    var msg = res.data && typeof res.data.error === 'string' ? res.data.error : '';
-    if (msg) return mapLemonError(msg, res.status);
+    if (res.error === 'network' || res.error === 'unavailable' || res.error === 'unconfigured') return res.error;
+    var data = res.data || {};
+    var detail = typeof data.detail === 'string' ? data.detail : (typeof data.error === 'string' ? data.error : '');
+    if (detail) return mapPolarError(detail, res.status, context);
+    if (res.status === 429 || res.status === 403 || res.status === 404) return mapPolarError('', res.status, context);
     return fallback || 'server';
   }
 
   /**
-   * POST /v1/licenses/activate with instance_name "AI Cite Bridge Chrome".
-   * Resolves to { activated, instanceId, status, activationLimit, activationUsage, error }.
+   * POST /license-keys/activate with label "AI Cite Bridge Chrome".
+   * Resolves to { activated, activationId, instanceId, status, activationLimit, activationUsage, error }.
    */
-  function lemonActivate(licenseKey, options) {
+  function polarActivate(licenseKey, options) {
     options = options || {};
-    var instanceName = options.instanceName || LEMON_INSTANCE_NAME;
-    return lemonRequest('/activate', { license_key: licenseKey, instance_name: instanceName }, options).then(function (res) {
+    var label = options.instanceName || POLAR_INSTANCE_LABEL;
+    var payload = { key: licenseKey, label: label };
+    return polarRequest('/activate', payload, options).then(function (res) {
       var data = res.data || {};
-      if (res.ok && data.activated === true) {
+      if (res.ok && data.id) {
         var lk = data.license_key || {};
-        var inst = data.instance || {};
         return {
           activated: true,
-          instanceId: inst.id || null,
-          status: lk.status || 'active',
-          activationLimit: lk.activation_limit != null ? lk.activation_limit : null,
-          activationUsage: lk.activation_usage != null ? lk.activation_usage : null,
+          activationId: data.id,
+          instanceId: data.id,
+          status: lk.status || 'granted',
+          activationLimit: lk.limit_activations != null ? lk.limit_activations : null,
+          activationUsage: lk.usage != null ? lk.usage : null,
           error: null
         };
       }
-      return { activated: false, instanceId: null, status: null, error: lemonFailureReason(res, 'server') };
+      return { activated: false, activationId: null, instanceId: null, status: null, error: polarFailureReason(res, 'server', {}) };
     });
   }
 
   /**
-   * POST /v1/licenses/validate (optionally for a specific instance_id).
+   * POST /license-keys/validate (optionally for a stored activation id).
    * Resolves to { valid, status, activationLimit, activationUsage, error }.
    */
-  function lemonValidate(licenseKey, instanceId, options) {
-    var params = { license_key: licenseKey };
-    if (instanceId) params.instance_id = instanceId;
-    return lemonRequest('/validate', params, options || {}).then(function (res) {
+  function polarValidate(licenseKey, activationId, options) {
+    options = options || {};
+    var payload = { key: licenseKey };
+    if (activationId) payload.activation_id = activationId;
+    var benefitId = options.benefitId || configValue('POLAR_BENEFIT_ID');
+    if (benefitId) payload.benefit_id = benefitId;
+    return polarRequest('/validate', payload, options).then(function (res) {
       var data = res.data || {};
-      var lk = data.license_key || null;
-      var status = lk && lk.status ? lk.status : null;
-      if (res.ok && data.valid === true) {
-        if (status === 'expired') return { valid: false, status: status, error: 'license_key_expired' };
-        if (status === 'disabled') return { valid: false, status: status, error: 'license_key_disabled' };
+      if (res.ok && data.status) {
+        var status = data.status;
+        if (status !== 'granted') {
+          return { valid: false, status: status, error: status === 'expired' ? 'license_key_expired' : 'license_key_disabled' };
+        }
+        if (data.expires_at && Date.parse(data.expires_at) < Date.now()) {
+          return { valid: false, status: 'expired', error: 'license_key_expired' };
+        }
         return {
           valid: true,
-          status: status || 'active',
-          activationLimit: lk && lk.activation_limit != null ? lk.activation_limit : null,
-          activationUsage: lk && lk.activation_usage != null ? lk.activation_usage : null,
+          status: status,
+          activationLimit: data.limit_activations != null ? data.limit_activations : null,
+          activationUsage: data.usage != null ? data.usage : null,
           error: null
         };
       }
-      return { valid: false, status: status, error: lemonFailureReason(res, 'license_key_not_found') };
+      var known = data.status || null;
+      return { valid: false, status: known, error: polarFailureReason(res, 'license_key_not_found', { activationId: activationId }) };
     });
   }
 
   /**
-   * POST /v1/licenses/deactivate for a license key instance.
+   * POST /license-keys/deactivate for one activation (204 on success).
    * Resolves to { deactivated, error }.
    */
-  function lemonDeactivate(licenseKey, instanceId, options) {
-    return lemonRequest('/deactivate', { license_key: licenseKey, instance_id: instanceId }, options || {}).then(function (res) {
-      var data = res.data || {};
-      if (res.ok && data.deactivated === true) return { deactivated: true, error: null };
-      return { deactivated: false, error: lemonFailureReason(res, 'server') };
+  function polarDeactivate(licenseKey, activationId, options) {
+    return polarRequest('/deactivate', { key: licenseKey, activation_id: activationId }, options || {}).then(function (res) {
+      if (res.ok) return { deactivated: true, error: null };
+      return { deactivated: false, error: polarFailureReason(res, 'server', { activationId: activationId }) };
     });
   }
 
@@ -288,8 +322,9 @@
 
   /**
    * Activate a key entered by the user.
-   * ACB1 keys are checked locally; Lemon Squeezy UUID keys are activated via
-   * the License API. Resolves to a validation-shaped result with `provider`.
+   * ACB1 keys are checked locally; Polar keys are activated through the
+   * customer-portal License API. Resolves to a validation-shaped result with
+   * `provider`.
    */
   function activateKey(raw, options) {
     options = options || {};
@@ -302,24 +337,24 @@
       }
       return Promise.resolve({ valid: false, key: local.key || '', plan: null, reason: local.reason, provider: 'offline-checksum' });
     }
-    if (!looksLikeLemonKey(input)) {
-      return Promise.resolve({ valid: false, key: '', plan: null, reason: 'format', provider: 'lemonsqueezy' });
+    if (!looksLikePolarKey(input)) {
+      return Promise.resolve({ valid: false, key: '', plan: null, reason: 'format', provider: 'polar' });
     }
-    return lemonActivate(input, options).then(function (res) {
+    return polarActivate(input, options).then(function (res) {
       if (res.activated) {
         return {
           valid: true,
           key: input,
           plan: 'pro',
           reason: 'ok',
-          provider: 'lemonsqueezy',
+          provider: 'polar',
           instanceId: res.instanceId,
           licenseStatus: res.status || 'active',
           activationLimit: res.activationLimit,
           activationUsage: res.activationUsage
         };
       }
-      return { valid: false, key: input, plan: null, reason: res.error || 'server', provider: 'lemonsqueezy' };
+      return { valid: false, key: input, plan: null, reason: res.error || 'server', provider: 'polar' };
     });
   }
 
@@ -327,7 +362,7 @@
    * Validate a key or a stored activation.
    * - `options.validator` (optional) overrides everything (legacy seam).
    * - ACB1 keys: local checksum.
-   * - Lemon Squeezy keys: POST /v1/licenses/validate (with instance_id when given).
+   * - Polar keys: POST /license-keys/validate (with the activation id when given).
    */
   function validateKeyAsync(raw, options) {
     options = options || {};
@@ -343,21 +378,21 @@
     }
     if (!input) return Promise.resolve({ valid: false, key: '', plan: null, reason: 'empty' });
     if (looksLikeOfflineKey(input)) return Promise.resolve(local);
-    if (!looksLikeLemonKey(input)) return Promise.resolve({ valid: false, key: '', plan: null, reason: 'format' });
-    return lemonValidate(input, options.instanceId, options).then(function (res) {
+    if (!looksLikePolarKey(input)) return Promise.resolve({ valid: false, key: '', plan: null, reason: 'format' });
+    return polarValidate(input, options.instanceId, options).then(function (res) {
       if (res.valid) {
         return {
           valid: true,
           key: input,
           plan: 'pro',
           reason: 'ok',
-          provider: 'lemonsqueezy',
+          provider: 'polar',
           licenseStatus: res.status,
           activationLimit: res.activationLimit,
           activationUsage: res.activationUsage
         };
       }
-      return { valid: false, key: input, plan: null, reason: res.error || 'server', provider: 'lemonsqueezy', licenseStatus: res.status };
+      return { valid: false, key: input, plan: null, reason: res.error || 'server', provider: 'polar', licenseStatus: res.status };
     });
   }
 
@@ -370,12 +405,12 @@
     var input = String(raw == null ? '' : raw).trim();
     if (!input) return Promise.resolve({ ok: true, provider: null });
     if (looksLikeOfflineKey(input)) return Promise.resolve({ ok: true, provider: 'offline-checksum' });
-    if (!looksLikeLemonKey(input)) return Promise.resolve({ ok: true, provider: null });
-    if (!instanceId) return Promise.resolve({ ok: false, provider: 'lemonsqueezy', reason: 'instance_not_found' });
-    return lemonDeactivate(input, instanceId, options || {}).then(function (res) {
-      if (res.deactivated) return { ok: true, provider: 'lemonsqueezy' };
-      if (res.error === 'instance_not_found') return { ok: true, provider: 'lemonsqueezy', alreadyDeactivated: true };
-      return { ok: false, provider: 'lemonsqueezy', reason: res.error || 'server' };
+    if (!looksLikePolarKey(input)) return Promise.resolve({ ok: true, provider: null });
+    if (!instanceId) return Promise.resolve({ ok: false, provider: 'polar', reason: 'instance_not_found' });
+    return polarDeactivate(input, instanceId, options || {}).then(function (res) {
+      if (res.deactivated) return { ok: true, provider: 'polar' };
+      if (res.error === 'instance_not_found') return { ok: true, provider: 'polar', alreadyDeactivated: true };
+      return { ok: false, provider: 'polar', reason: res.error || 'server' };
     });
   }
 
@@ -383,18 +418,19 @@
   function failureMessage(reason) {
     switch (reason) {
       case 'empty': return 'Enter your Pro license key first.';
-      case 'format': return 'Keys look like ACB1-XXXX-XXXX-XXXX-XXXX or a Lemon Squeezy key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).';
+      case 'format': return 'Keys look like ACB1-XXXX-XXXX-XXXX-XXXX or a Polar license key (ACBPRO-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).';
       case 'checksum': return 'That key is not valid. Check for typos or copy the full key from your receipt.';
       case 'network':
-      case 'unavailable': return "Couldn't reach Lemon Squeezy to verify the key. Check your connection and try again.";
+      case 'unavailable':
+      case 'unconfigured': return "Couldn't reach Polar to verify the key. Check your connection and try again.";
       case 'rate_limited': return 'Too many attempts — wait a moment and try again.';
-      case 'license_key_not_found': return 'That license key was not found. Check for typos or copy the key from your Lemon Squeezy receipt.';
+      case 'license_key_not_found': return 'That license key was not found. Check for typos or copy the key from your Polar receipt.';
       case 'license_key_disabled': return 'This license key is disabled.';
       case 'license_key_expired': return 'This license key has expired.';
       case 'subscription_inactive': return "This license key's subscription is not active.";
       case 'activation_limit_reached': return 'This license key has reached its activation limit. Deactivate it on another browser first.';
       case 'instance_not_found': return 'This browser activation is no longer linked to the license key.';
-      default: return 'Lemon Squeezy could not verify that key. Try again or copy the key from your receipt.';
+      default: return 'Polar could not verify that key. Try again or copy the key from your receipt.';
     }
   }
 
@@ -421,8 +457,8 @@
 
   /**
    * A stored record is Pro when its plan is 'pro' and the key is either a
-   * valid ACB1 offline key or a Lemon Squeezy key that was activated on this
-   * browser (provider === 'lemonsqueezy', re-checked with /validate on open).
+   * valid ACB1 offline key or a Polar key that was activated on this browser
+   * (provider === 'polar', re-checked with /validate on open).
    */
   function isProLicense(stored) {
     if (!stored) return false;
@@ -430,7 +466,7 @@
     if (stored.plan !== 'pro' || !stored.key) return false;
     var key = String(stored.key).trim();
     if (looksLikeOfflineKey(key)) return validateKey(key).valid;
-    return stored.provider === 'lemonsqueezy' && looksLikeLemonKey(key);
+    return stored.provider === 'polar' && looksLikePolarKey(key);
   }
 
   return {
@@ -438,17 +474,17 @@
     PREFIX: PREFIX,
     ALPHABET: ALPHABET,
     STORAGE_KEY: STORAGE_KEY,
-    LEMON_API_BASE: LEMON_API_BASE,
-    LEMON_INSTANCE_NAME: LEMON_INSTANCE_NAME,
+    POLAR_API_BASE: POLAR_API_BASE,
+    POLAR_INSTANCE_LABEL: POLAR_INSTANCE_LABEL,
     normalizeKey: normalizeKey,
     checksumFor: checksumFor,
     validateKey: validateKey,
     validateKeyAsync: validateKeyAsync,
     looksLikeOfflineKey: looksLikeOfflineKey,
-    looksLikeLemonKey: looksLikeLemonKey,
-    lemonActivate: lemonActivate,
-    lemonValidate: lemonValidate,
-    lemonDeactivate: lemonDeactivate,
+    looksLikePolarKey: looksLikePolarKey,
+    polarActivate: polarActivate,
+    polarValidate: polarValidate,
+    polarDeactivate: polarDeactivate,
     activateKey: activateKey,
     deactivateKey: deactivateKey,
     failureMessage: failureMessage,

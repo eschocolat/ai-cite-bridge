@@ -74,7 +74,7 @@
 
       <h2>Summary</h2>
       <div class="summary">
-        <p style="margin:0">AI Cite Bridge runs in your browser. It reads the page you are looking at only when you click the extension icon, verifies citation metadata using the public Crossref and OpenAlex APIs, and exports the result to your clipboard or as a file. A Pro license key is activated and validated with the public Lemon Squeezy License API. We operate no servers, collect no analytics, show no ads, and never sell or share your data.</p>
+        <p style="margin:0">AI Cite Bridge runs in your browser. It reads the page you are looking at only when you click the extension icon, verifies citation metadata using the public Crossref and OpenAlex APIs, and exports the result to your clipboard or as a file. A Pro license key is activated and validated with the public Polar License API. We operate no servers, collect no analytics, show no ads, and never sell or share your data.</p>
       </div>
 
       <h2>1. What the extension accesses</h2>
@@ -96,7 +96,7 @@
           <tr>
             <td>Pro license key you enter</td>
             <td>When you press "Activate", "Deactivate", or open the popup with a stored Pro license</td>
-            <td>Sent over HTTPS to the public Lemon Squeezy License API (<code>api.lemonsqueezy.com</code>) together with the installation name <code>AI Cite Bridge Chrome</code> so the purchase can be activated, re-validated, or released. The key and the returned instance id are stored in your browser's local extension storage (<code>chrome.storage.local</code>). Offline demo keys starting with <code>ACB1-</code> are checked locally only and are never sent.</td>
+            <td>Sent over HTTPS to the public Polar License API (<code>api.polar.sh</code>) together with our public store identifiers and the installation label <code>AI Cite Bridge Chrome</code> so the purchase can be activated, re-validated, or released. The key and the returned instance id are stored in your browser's local extension storage (<code>chrome.storage.local</code>). Offline demo keys starting with <code>ACB1-</code> are checked locally only and are never sent.</td>
           </tr>
           <tr>
             <td>Verification results (DOI, authors, year, journal, etc.)</td>
@@ -112,7 +112,7 @@
         <li><strong>activeTab</strong> — to read the source links on the AI chat page you are viewing, only when you click the extension icon. No other tabs are accessed.</li>
         <li><strong>scripting</strong> — to run the bundled source-extractor script in the active tab at that moment.</li>
         <li><strong>storage</strong> — to keep your Pro license key and the local verification cache.</li>
-        <li><strong>Network requests</strong> — the extension contacts only <code>https://api.crossref.org</code> and <code>https://api.openalex.org</code> (HTTPS GET, JSON), and <code>https://api.lemonsqueezy.com/v1/licenses/*</code> (HTTPS POST, form-encoded; only your license key and activation instance). Crossref/OpenAlex requests contain a DOI or a paper title — no identifiers of you or your device are added by the extension.</li>
+        <li><strong>Network requests</strong> — the extension contacts only <code>https://api.crossref.org</code> and <code>https://api.openalex.org</code> (HTTPS GET, JSON), and <code>https://api.polar.sh/v1/customer-portal/license-keys/*</code> (HTTPS POST, JSON; only your license key, our public store identifiers and the activation label/id). Crossref/OpenAlex requests contain a DOI or a paper title — no identifiers of you or your device are added by the extension.</li>
       </ul>
 
       <h2>3. Data sharing and third parties</h2>
@@ -120,7 +120,7 @@
       <ul>
         <li>Crossref (<a href="https://www.crossref.org">https://www.crossref.org</a>) — metadata API, subject to Crossref's terms and privacy policy.</li>
         <li>OpenAlex (<a href="https://openalex.org">https://openalex.org</a>) — metadata API, operated by OurResearch, subject to OpenAlex's terms and privacy policy.</li>
-        <li>Lemon Squeezy (<a href="https://www.lemonsqueezy.com">https://www.lemonsqueezy.com</a>) — license activation/validation API and checkout, subject to Lemon Squeezy's terms and privacy policy. Only the license key, instance name/id and, when you buy, the payment details you enter on Lemon Squeezy's checkout are handled there.</li>
+        <li>Polar (<a href="https://polar.sh">https://polar.sh</a>) — license activation/validation API and checkout. Polar Software, Inc. is the merchant of record for purchases, so it handles the payment, invoices and sales tax, subject to Polar's terms and privacy policy. Only the license key, activation label/id and, when you buy, the payment details you enter on Polar's checkout are handled there.</li>
       </ul>
       <p>We do not sell, rent, or transfer data to advertisers, data brokers, or any other third party. No data is used or transferred for purposes unrelated to the extension's single purpose, and no data is used to determine creditworthiness or for lending purposes.</p>
 
@@ -146,7 +146,7 @@
       <ul lang="ko">
         <li>AI Cite Bridge는 <strong>사용자가 툴바 아이콘을 누를 때만</strong> 현재 탭(Perplexity · ChatGPT · Gemini)의 출처 링크를 읽습니다.</li>
         <li>추출·정규화는 <strong>브라우저 안에서 로컬 처리</strong>되며, 검증을 위해 <strong>DOI 또는 논문 제목만</strong> 공개 API인 Crossref(<code>api.crossref.org</code>)와 OpenAlex(<code>api.openalex.org</code>)로 전송됩니다.</li>
-        <li>Pro 라이선스 키는 활성화·재검증·비활성화 시 공개 Lemon Squeezy License API(<code>api.lemonsqueezy.com</code>)로 전송되고(라이선스 키·인스턴스 이름만), 키와 인스턴스 ID·검증 캐시(최대 30일)는 <code>chrome.storage.local</code>에만 저장됩니다. <code>ACB1-</code> 데모 키는 로컬에서만 검증됩니다.</li>
+        <li>Pro 라이선스 키는 활성화·재검증·비활성화 시 공개 Polar License API(<code>api.polar.sh</code>)로 전송되고(라이선스 키·스토어 식별자·활성화 라벨만), 키와 활성화 ID·검증 캐시(최대 30일)는 <code>chrome.storage.local</code>에만 저장됩니다. <code>ACB1-</code> 데모 키는 로컬에서만 검증됩니다.</li>
         <li>운영 서버 없음, 분석 도구·광고 없음, 데이터 판매·공유 없음. 확장을 삭제하면 로컬 데이터가 함께 삭제됩니다.</li>
       </ul>
 

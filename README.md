@@ -23,7 +23,7 @@ Perplexity · ChatGPT · Gemini 답변의 **출처(인용) 목록을 통째로 �
 | 캐시 | 검증 결과 30일 캐시(`chrome.storage.local`, `acb.cache.*`) — 같은 논문 재조회 시 API 호출 0회 |
 | 내보내기 | `src/lib/exporters.js` — BibTeX(특수문자 이스케이프, 인용키 `저자연도제목단어` + 중복 시 a/b, `@article/@inproceedings/@incollection/@book/@techreport/@phdthesis/@misc`), RIS(CRLF, `TY/TI/AU/PY/DA/JO/T2/VL/IS/SP/EP/PB/DO/UR/AB/Y2/ER`), CSL-JSON |
 | Popup UI | `src/popup/` — 추출 목록·체크박스·검증 배지(✓ Verified / ≈ NN% match / Web page / Retry / Pro 잠금), 전체 선택, 형식 탭, Copy/Download, 무료 5건 제한 배너, Pro 라이선스 키 입력 패널, `Get Pro License ($19)` 체크아웃 링크, 토스트 |
-| 무료/Pro | 무료: 스레드당 **5건**까지 선택·내보내기. Pro: **Lemon Squeezy 라이선스 키**를 License API(`activate`/`validate`/`deactivate`)로 활성화·검증하며 인스턴스 이름은 `AI Cite Bridge Chrome`, 인스턴스 ID를 키와 함께 저장. 오프라인 데모 키(`ACB1-XXXX-XXXX-XXXX-CCCC`)는 로컬 체크섬으로 계속 동작 |
+| 무료/Pro | 무료: 스레드당 **5건**까지 선택·내보내기. Pro: **Polar 라이선스 키**를 공개 License API(`activate`/`validate`/`deactivate`)로 활성화·검증하며 활성화 라벨은 `AI Cite Bridge Chrome`, 활성화 ID를 키와 함께 저장. 오프라인 데모 키(`ACB1-XXXX-XXXX-XXXX-CCCC`)는 로컬 체크섬으로 계속 동작 |
 | 테스트 | Node 내장 테스트 러너 76개 (파서·휴리스틱·포매터·검증·라이선스·매니페스트 + jsdom 팝업 통합 테스트) |
 
 ---
@@ -44,7 +44,7 @@ projects/ai-cite-bridge/
 │   │   ├── verify.js          ← Crossref/OpenAlex 검증·유사도·캐시 키·중복 병합 UMD
 │   │   ├── exporters.js       ← BibTeX / RIS / CSL-JSON 포매터 UMD
 │   │   ├── config.js          ← 배포 설정 (체크아웃 URL `CHECKOUT_URL` 한 곳)
-│   │   └── license.js         ← 무료 5건 제한 + Lemon Squeezy License API / 오프라인 데모 키 UMD
+│   │   └── license.js         ← 무료 5건 제한 + Polar License API / 오프라인 데모 키 UMD
 │   ├── content/content.js     ← activeTab 주입 엔트리(추출 결과를 반환)
 │   ├── popup/popup.html|css|js
 │   └── icons/icon{16,32,48,128}.png
@@ -100,9 +100,9 @@ projects/ai-cite-bridge/
 
 ### 3-3. Pro 라이선스 키 체험
 
-실제 판매 키는 **Lemon Squeezy**에서 구매·발급됩니다. 팝업의 `Get Pro License ($19)` 버튼이 여는 체크아웃 URL은 `src/lib/config.js`의 `CHECKOUT_URL` 한 줄만 바꾸면 됩니다(현재는 자리표시자).
+실제 판매 키는 **Polar**(스토어 `Versoaside`, 상품 `AI Cite Bridge Pro`, $19 일회성)에서 구매·발급됩니다. 팝업의 `Get Pro License ($19)` 버튼이 여는 체크아웃 링크와 스토어 식별자는 `src/lib/config.js`의 `CHECKOUT_URL`·`POLAR_ORGANIZATION_ID`·`POLAR_BENEFIT_ID`입니다.
 
-- 실제 Lemon Squeezy 키(예: `38b1460a-5104-4067-a91d-77b872934d51`): 팝업 오른쪽 위 **Free** 배지 → Pro 패널 → 키 붙여넣기 → **Activate** → `POST /v1/licenses/activate`로 활성화(인스턴스 이름 `AI Cite Bridge Chrome`)되고 잠겨 있던 출처가 모두 풀리며 `Pro ✓`로 바뀝니다. 팝업을 다시 열 때마다 `POST /v1/licenses/validate`로 재검증하고(네트워크 오류 시 저장된 Pro 상태 유지), **Deactivate**는 `POST /v1/licenses/deactivate`로 이 브라우저 인스턴스를 반납한 뒤 로컬 기록을 지웁니다.
+- 실제 Polar 키(예: `ACBPRO-1C285B2D-6CE6-4BC7-B8BE-ADB6A7E304DA`): 팝업 오른쪽 위 **Free** 배지 → Pro 패널 → 키 붙여넣기 → **Activate** → `POST /v1/customer-portal/license-keys/activate`로 활성화(라벨 `AI Cite Bridge Chrome`, 활성화 3대까지)되고 잠겨 있던 출처가 모두 풀리며 `Pro ✓`로 바뀝니다. 팝업을 다시 열 때마다 `.../validate`로 재검증하고(네트워크 오류 시 저장된 Pro 상태 유지), **Deactivate**는 `.../deactivate`로 이 브라우저의 활성화를 반납한 뒤 로컬 기록을 지웁니다.
 - 둘러보기용 오프라인 데모 키(개발·데모 전용, 네트워크 호출 없음):
 
 ```bash
@@ -148,9 +148,9 @@ export PATH=/workspace/.cache/node-v22.12.0-linux-x64/bin:$PATH
 | `site-adapters.test.js` | 11 | Perplexity/ChatGPT/Gemini HTML 픽스처 추출(노이즈·사용자 프롬프트·내부 링크 제외), Gemini 그라운딩 리다이렉트 처리, 클래스명 없는 미래 마크업(heading/body 폴백), Google `/url` 언래핑, 100건 상한 |
 | `exporters.test.js` | 11 | CSL-JSON 타입/저자/날짜, BibTeX 필드·인용키·중복키 a/b·특수문자 이스케이프·중괄호 균형, RIS CRLF·태그·페이지 분리·레코드 구분·`ER  - ` 종료, 파일명/MIME |
 | `verify.test.js` | 14 | 제목 유사도, 저자명 분리, 실제 Crossref/OpenAlex 응답 파싱, DOI 히트, arXiv 제목 검색, Crossref 404→OpenAlex 폴백, probable/unverified/error, 캐시 TTL, 동시성 2 제한, DOI 중복 병합 |
-| `license.test.js` | 15 | 키 생성·정규화·체크섬·변조 거부·async validator, 무료 5건 제한(불변성 포함), 저장 레코드 판정, **Lemon Squeezy API mock**: activate(`instance_name: "AI Cite Bridge Chrome"`, `instance_id` 추출)·validate(키/인스턴스)·deactivate, 활성화 한도·미존재·비활성·만료·구독 비활성·429·네트워크/잘못된 JSON 오류 매핑, 오프라인 `ACB1-` 키 무네트워크 유지 |
+| `license.test.js` | 15 | 키 생성·정규화·체크섬·변조 거부·async validator, 무료 5건 제한(불변성 포함), 저장 레코드 판정, **Polar License API mock**: activate(라벨 `AI Cite Bridge Chrome`·`organization_id`·활성화 ID 추출)·validate(키/활성화 ID/benefit)·deactivate(204), 활성화 한도·미존재·비활성·revoked·만료(상태/`expires_at`)·429·네트워크/잘못된 JSON 오류 매핑, 오프라인 `ACB1-` 키 무네트워크 유지 |
 | `manifest.test.js` | 5 | MV3, 권한이 정확히 `activeTab/scripting/storage`뿐인지, `host_permissions`·`content_scripts`·`background`·`<all_urls>` 부재, 스토어 글자수 제한, 참조 파일·아이콘 크기(16/32/48/128), 인라인 스크립트 없음 |
-| `popup.smoke.test.js` | 9 | jsdom에서 `popup.html` + 6개 스크립트 실행, chrome API·fetch mock: 추출→검증 배지→무료 5건 잠금, BibTeX/RIS/CSL-JSON 복사·다운로드·부분 선택, 잘못된 키/유효 키/비활성화/재오픈 유지, 미지원·빈 결과·주입 오류 상태, 오류 배지 재시도, **Lemon Squeezy 키 활성화→저장→Deactivate(/deactivate)**, 활성화 오류 메시지, 저장된 Lemon 키의 재검증(서버 거절→Free, 오프라인→Pro 유지), `Get Pro License ($19)` 링크 |
+| `popup.smoke.test.js` | 9 | jsdom에서 `popup.html` + 6개 스크립트 실행, chrome API·fetch mock: 추출→검증 배지→무료 5건 잠금, BibTeX/RIS/CSL-JSON 복사·다운로드·부분 선택, 잘못된 키/유효 키/비활성화/재오픈 유지, 미지원·빈 결과·주입 오류 상태, 오류 배지 재시도, **Polar 키 활성화→저장→Deactivate(/deactivate)**, 활성화 오류 메시지, 저장된 Polar 키의 재검증(서버 거절→Free, 오프라인→Pro 유지), `Get Pro License ($19)` 링크 |
 
 ### 패키징 결과 (`python3 scripts/package.py`)
 
@@ -215,21 +215,22 @@ DOI(URL·제목에서 발견) ──► Crossref /works/{doi} ──(404/실패)
 ### 5-5. 무료 제한 · Pro 라이선스 (`license.js`, `config.js`)
 
 - 무료: `applyFreeLimit(sources, false)` → 앞 5건만 선택/내보내기 가능, 나머지는 잠금.
-- **Lemon Squeezy License API 연동** (공개 API, API 키 불필요, CORS 허용 확인):
-  - `POST /v1/licenses/activate` — `license_key` + `instance_name: "AI Cite Bridge Chrome"` → 반환된 `instance.id`를 저장.
-  - `POST /v1/licenses/validate` — 팝업을 열 때 저장된 키 + `instance_id`로 재검증. 서버가 명시적으로 거절(미존재·비활성·만료·인스턴스 없음)하면 Free로 강등하고, 네트워크 오류·서버 장애 시엔 저장된 Pro 상태를 유지합니다.
-  - `POST /v1/licenses/deactivate` — Deactivate 시 이 브라우저 인스턴스를 반납(활성화 한도 회수). 네트워크 오류로 반납하지 못하면 로컬 Pro를 유지해 슬롯이 새는 것을 막습니다.
-  - 저장 레코드(`chrome.storage.local` → `acb.license.v1`): `{ key, plan: 'pro', provider: 'lemonsqueezy', instanceId, licenseStatus, activationLimit?, activationUsage?, activatedAt }`.
-  - 오류 매핑: 활성화 한도 초과·키 없음·비활성·만료·구독 비활성·429·네트워크/JSON 오류를 사용자 메시지(`failureMessage`)로 변환.
-- **오프라인 데모 키**(개발·데모 전용): `ACB1-XXXX-XXXX-XXXX-CCCC`(알파벳 `A–Z`에서 I·L·O 제외 + `2–9`, 마지막 4자 체크섬). `ACB1` 접두사 키는 네트워크 없이 로컬 체크섬으로만 판정하며, 그 외 UUID 형식 키만 Lemon Squeezy API로 보냅니다.
-- 체크아웃 링크: `src/lib/config.js`의 `CHECKOUT_URL` 상수 하나. 팝업의 `Get Pro License ($19)` 링크(제한 배너 + Pro 패널)가 이 값을 읽습니다. **Lemon Squeezy 상품 생성 후 이 한 줄만 실제 체크아웃 URL로 교체**하면 됩니다.
+- **Polar customer-portal License API 연동** (공개 API, 액세스 토큰 불필요, JSON POST):
+  - `POST /v1/customer-portal/license-keys/activate` — `key` + `label: "AI Cite Bridge Chrome"` + `organization_id` → 반환된 활성화 `id`를 저장.
+  - `POST /v1/customer-portal/license-keys/validate` — 팝업을 열 때 저장된 키 + `activation_id`(+`benefit_id`)로 재검증. 서버가 명시적으로 거절(미존재·비활성·revoked·만료·활성화 없음)하면 Free로 강등하고, 네트워크 오류·서버 장애 시엔 저장된 Pro 상태를 유지합니다.
+  - `POST /v1/customer-portal/license-keys/deactivate` — Deactivate 시 이 브라우저의 활성화를 반납(204, 슬롯 회수). 네트워크 오류로 반납하지 못하면 로컬 Pro를 유지해 슬롯이 새는 것을 막습니다.
+  - 저장 레코드(`chrome.storage.local` → `acb.license.v1`): `{ key, plan: 'pro', provider: 'polar', instanceId(활성화 ID), licenseStatus, activationLimit?, activationUsage?, activatedAt }`.
+  - 오류 매핑: 활성화 한도 초과(403)·키 없음(404)·비활성/revoked/만료·429·네트워크/JSON 오류와, `organization_id`가 비어 있는 빌드(`unconfigured`)를 사용자 메시지(`failureMessage`)로 변환.
+  - 활성화 한도는 Polar 베넥핏에서 **3대**(고객이 Customer Portal에서 직접 해제 가능)로 설정했습니다.
+- **오프라인 데모 키**(개발·데모 전용): `ACB1-XXXX-XXXX-XXXX-CCCC`(알파벳 `A–Z`에서 I·L·O 제외 + `2–9`, 마지막 4자 체크섬). `ACB1` 접두사 키는 네트워크 없이 로컬 체크섬으로만 판정하며, 그 외 `ACBPRO-…` / UUID 형식 키만 Polar API로 보냅니다.
+- 체크아웃 링크: `src/lib/config.js`의 `CHECKOUT_URL` 상수. 팝업의 `Get Pro License ($19)` 링크(제한 배너 + Pro 패널)가 이 값을 읽습니다. 현재 값은 Polar 체크아웃 링크 `https://buy.polar.sh/polar_cl_QDmzDfGouN3X3ey1k7Te8wwT8xz9i23ncchPK22Q3nn`입니다.
 
 ---
 
 ## 6. 개인정보 · 데이터 흐름
 
 - 페이지 내용·출처 목록은 **브라우저 밖으로 나가지 않습니다** (로컬 처리).
-- 외부 요청은 검증을 위해 **DOI 또는 논문 제목**만 `api.crossref.org` / `api.openalex.org`로, Pro 키 활성화·재검증·비활성화 시 **라이선스 키 + 인스턴스 이름/ID**만 `api.lemonsqueezy.com`(Lemon Squeezy License API)으로 전송됩니다.
+- 외부 요청은 검증을 위해 **DOI 또는 논문 제목**만 `api.crossref.org` / `api.openalex.org`로, Pro 키 활성화·재검증·비활성화 시 **라이선스 키 + 스토어 식별자 + 활성화 라벨/ID**만 `api.polar.sh`(Polar License API)로 전송됩니다.
 - 팝업이 닫히면 추출 결과는 사라지고, `chrome.storage.local`에는 ① 검증 캐시(`acb.cache.*`, 30일) ② Pro 키(`acb.license.v1`)만 남습니다.
 - 추적·텔레메트리·광고 없음. 자세한 내용은 `PRIVACY.md`.
 
@@ -241,7 +242,7 @@ DOI(URL·제목에서 발견) ──► Crossref /works/{doi} ──(404/실패)
 |---|---|
 | 실계정 DOM 확인 | 픽스처(현재 마크업을 본떠 만든 HTML 3종) + 다층 휴리스틱으로 테스트했지만, **로그인된 Perplexity/ChatGPT/Gemini 실제 화면**에서 1회 확인이 필요합니다. 셀렉터가 크게 바뀌어도 헤딩·답변 컨테이너·body 폴백이 링크를 건지도록 설계했지만, 실제 화면에서 배지·제목 품질을 눈으로 봐 주세요. |
 | Zotero 로컬 커넥터 자동 푸시 | 이번 MVP 범위 밖(파일 `.bib`/`.ris` 내보내기까지). 다음 단계로 `127.0.0.1:23119` 커넥터 또는 `zotero://` 연동 가능. |
-| 결제 | Lemon Squeezy License API 연동 완료(활성화·재검증·비활성화). 판매 전 Lemon Squeezy에 $19 일회성 상품 생성 → `src/lib/config.js`의 `CHECKOUT_URL`을 실제 체크아웃 URL로 교체 → 실제 키 1개로 1회 실측 필요. |
+| 결제 | Polar 연동 완료(조직 `Versoaside`, 상품 `AI Cite Bridge Pro` $19 일회성 + License Keys, 체크아웃 링크·`config.js` 반영). **남은 일**: 지훈님이 조직 claim 후 Polar 계정 심사(사업자·신분증·정산 계좌)를 마쳐야 실제 결제가 열립니다(그 전엔 test mode). 그 뒤 실제 구매 1건으로 Activate/Validate/Deactivate 실측 필요. |
 | Gemini 그라운딩 리다이렉트 | 실제 대상 URL을 따라가지 않으므로, 제목으로 논문을 찾으면 검증·정상 URL로 대체되고 못 찾으면 URL 없이 웹페이지로 내보냅니다. |
 | UI 언어 | 영어 단일. 필요 시 `chrome.i18n`(`_locales/ko`) 추가 가능. |
 | 사이트 약관 | 각 서비스의 DOM을 읽는 클라이언트 확장으로, 사용자 브라우저에서 사용자가 누를 때만 동작. 스토어 심사 시 "Single purpose"와 권한 사유는 `STORE_LISTING.md` 참고. |
@@ -253,6 +254,6 @@ DOI(URL·제목에서 발견) ──► Crossref /works/{doi} ──(404/실패)
 
 1. 실계정에서 Perplexity/ChatGPT/Gemini 추출 품질 확인 → 셀렉터/제목 미세조정 (1일)
 2. `PRIVACY.md` 호스팅 + `STORE_LISTING.md` 붙여넣기 → **Unlisted**로 먼저 제출·심사 통과 (심사 1~3일)
-3. Lemon Squeezy에 $19 일회성 상품 생성(라이선스 키 발급 활성화) → `src/lib/config.js`의 `CHECKOUT_URL` 교체 → 실제 키로 Activate/Validate/Deactivate 확인
+3. Polar 조직 claim + 계정 심사 완료 → 실제 구매 1건으로 키 발급·Activate/Validate/Deactivate 확인
 4. 스토어 공개 + 롱테일 SEO("export perplexity citations to zotero", "chatgpt citations to bibtex" 등)
 5. 다음 후보: NotebookLM 출처 추가, Zotero 자동 푸시, 스레드 요약문+참고문헌 배치 내보내기
